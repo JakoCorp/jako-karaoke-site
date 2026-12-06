@@ -29,8 +29,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 FROM debian:trixie-20260623-slim AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates \
-    gosu \
+    ca-certificates=20250419+deb13u1 \
+    ffmpeg=7:7.1.5-0+deb13u1 \
+    gosu=1.17-3+b4 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --no-create-home --uid 1000 appuser
 
