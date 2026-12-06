@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router";
 import { AdminPage } from "@/features/admin";
 import { ArtistDetailPage, ArtistsPage } from "@/features/artists";
 import { FavoritesPage } from "@/features/favorites";
+import { ArtworkDetailPage, GalleryLayout, GalleryPage } from "@/features/gallery";
 import { HomePage } from "@/features/home";
 import { LocalPage } from "@/features/local";
 import { PerformanceDetailPage } from "@/features/performances";
@@ -24,6 +25,13 @@ export const router = createBrowserRouter([
       { path: "admin", element: <AdminPage /> },
       { path: "artist/:id", element: <ArtistDetailPage /> },
       { path: "artists", element: <ArtistsPage /> },
+      {
+        element: <GalleryLayout />,
+        children: [
+          { path: "artwork/:id", element: <ArtworkDetailPage /> },
+          { path: "gallery", element: <GalleryPage /> },
+        ],
+      },
       { path: "favorites", element: <FavoritesPage /> },
       { path: "local", element: <LocalPage /> },
       { path: "my-playlists", element: <MyPlaylistsPage /> },

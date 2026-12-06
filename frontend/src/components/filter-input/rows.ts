@@ -1,8 +1,7 @@
 import type { CatalogGroup, CatalogValue } from "@/api/filters";
 import {
-  chipHasValue,
   dateRangeValue,
-  findChip,
+  fieldHasValue,
   parseDateRange,
   yearRange,
   type FieldPrefix,
@@ -122,8 +121,8 @@ function valueRow(
 }
 
 function usedAs(chips: readonly FilterChip[], field: string, optionId: string): UsedAs | undefined {
-  if (chipHasValue(findChip(chips, field, false), optionId)) return "included";
-  if (chipHasValue(findChip(chips, field, true), optionId)) return "excluded";
+  if (fieldHasValue(chips, field, false, optionId)) return "included";
+  if (fieldHasValue(chips, field, true, optionId)) return "excluded";
   return undefined;
 }
 
@@ -134,15 +133,15 @@ function valueRows(
 ): PopupRow[] {
   const query = input.prefix?.query.toLowerCase() ?? "";
   const exclude = input.prefix?.exclude ?? false;
-  const same = findChip(input.chips, field.key, exclude);
-  const opposite = findChip(input.chips, field.key, !exclude);
-
-  const selected = (same?.values ?? []).filter((value) => matches(value, query));
+  const selected = input.chips
+    .filter((chip) => chip.field === field.key && chip.exclude === exclude)
+    .flatMap((chip) => chip.values)
+    .filter((value) => matches(value, query));
   const selectedIds = new Set(selected.map((value) => value.id));
   const rows = selected.map((value) => valueRow(field, value, { checked: true, toggles: true }));
   for (const option of group?.values ?? []) {
     if (selectedIds.has(option.id) || !matches(option, query)) continue;
-    const used = chipHasValue(opposite, option.id)
+    const used = fieldHasValue(input.chips, field.key, !exclude, option.id)
       ? exclude
         ? "included"
         : "excluded"

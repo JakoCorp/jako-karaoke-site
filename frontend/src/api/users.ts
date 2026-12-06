@@ -14,6 +14,9 @@ export type UserListParams = QueryOf<"search_users">;
 /** Query parameters of the favorite soundbites list endpoint. */
 export type FavoriteSoundbiteListParams = QueryOf<"list_user_favorite_soundbites">;
 
+/** Query parameters of the favorite artworks list endpoint. */
+export type FavoriteArtworkListParams = QueryOf<"list_user_favorite_artworks">;
+
 /** User endpoints. */
 export const usersApi = {
   /** Returns a paginated list of users matching an optional username substring or id. */
@@ -110,5 +113,27 @@ export const usersApi = {
   removeFavoriteSoundbite: (userId: string, soundbiteId: string) =>
     api.DELETE("/api/users/{id}/favorites/soundbites/{soundbite_id}", {
       params: { path: { id: userId, soundbite_id: soundbiteId } },
+    }),
+
+  /** Returns a paginated, optionally filtered list of the artworks a user has marked as a favorite. */
+  listFavoriteArtworks: (userId: string, params?: FavoriteArtworkListParams) =>
+    api.GET("/api/users/{id}/favorites/artworks", {
+      params: { path: { id: userId }, query: params },
+    }),
+
+  /** Returns the IDs of every artwork a user has marked as a favorite. */
+  listFavoriteArtworkIds: (userId: string) =>
+    api.GET("/api/users/{id}/favorites/artworks/ids", { params: { path: { id: userId } } }),
+
+  /** Marks an artwork as a favorite of a user. */
+  addFavoriteArtwork: (userId: string, artworkId: string) =>
+    api.PUT("/api/users/{id}/favorites/artworks/{artwork_id}", {
+      params: { path: { id: userId, artwork_id: artworkId } },
+    }),
+
+  /** Removes an artwork from the favorites of a user. */
+  removeFavoriteArtwork: (userId: string, artworkId: string) =>
+    api.DELETE("/api/users/{id}/favorites/artworks/{artwork_id}", {
+      params: { path: { id: userId, artwork_id: artworkId } },
     }),
 };
