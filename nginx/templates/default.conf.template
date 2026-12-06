@@ -25,6 +25,9 @@ server {
     listen 443 ssl;
     server_name ${API_DOMAIN};
 
+    # Largest upload. The backend enforces each route's own limit.
+    client_max_body_size 100m;
+
     location / {
         proxy_pass http://backend:3000;
         proxy_set_header Host $host;
