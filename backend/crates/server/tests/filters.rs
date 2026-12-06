@@ -95,3 +95,24 @@ fn songs_reject_performance_only_fields() {
     let raw = expressions(&[&format!("genre:{id}"), &format!("misc:{id}")]);
     assert!(parse_filters(&raw, Subject::Song).is_ok());
 }
+
+#[test]
+fn artwork_fields_only_apply_to_artworks() {
+    let id = Uuid::now_v7();
+
+    for field in ["illustrator", "character", "general", "meta"] {
+        let raw = expressions(&[&format!("{field}:{id}")]);
+        let parsed = parse_filters(&raw, Subject::Artwork).unwrap();
+        assert_eq!(parsed.clauses.len(), 1, "{field}");
+        assert!(parse_filters(&raw, Subject::Song).is_err(), "{field}");
+        assert!(
+            parse_filters(&raw, Subject::Performance).is_err(),
+            "{field}"
+        );
+    }
+
+    for field in ["singer", "genre", "misc", "date"] {
+        let raw = expressions(&[&format!("{field}:{id}")]);
+        assert!(parse_filters(&raw, Subject::Artwork).is_err(), "{field}");
+    }
+}

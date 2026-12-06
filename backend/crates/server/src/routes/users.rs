@@ -13,6 +13,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use api_types::{
+    artworks::{ArtworkListResponse, ArtworkSummary},
     common::ErrorResponse,
     pagination::{PagedResponse, defaults as pagination_defaults},
     performances::PerformanceSummary,
@@ -52,6 +53,10 @@ use crate::{
         list_user_suspensions,
         list_user_playlists,
         get_user_playlists_containing_performance,
+        favorites::artworks::list_user_favorite_artworks,
+        favorites::artworks::list_user_favorite_artwork_ids,
+        favorites::artworks::add_user_favorite_artwork,
+        favorites::artworks::remove_user_favorite_artwork,
         favorites::performances::list_user_favorite_performances,
         favorites::soundbites::list_user_favorite_soundbites,
         favorites::soundbites::list_user_favorite_soundbite_ids,
@@ -87,9 +92,12 @@ use crate::{
         PerformanceSummary,
         SoundbiteResponse,
         SoundbiteSort,
+        ArtworkSummary,
+        ArtworkListResponse,
         ErrorResponse,
         PagedResponse<PlaylistResponse>,
         PagedResponse<SoundbiteResponse>,
+        PagedResponse<ArtworkSummary>,
     ))
 )]
 pub(crate) struct UsersApi;
@@ -104,6 +112,19 @@ pub fn router() -> Router<AppState> {
         .route(
             "/{id}/playlists/containing/{performance_id}",
             get(get_user_playlists_containing_performance),
+        )
+        .route(
+            "/{id}/favorites/artworks",
+            get(favorites::artworks::list_user_favorite_artworks),
+        )
+        .route(
+            "/{id}/favorites/artworks/ids",
+            get(favorites::artworks::list_user_favorite_artwork_ids),
+        )
+        .route(
+            "/{id}/favorites/artworks/{artwork_id}",
+            put(favorites::artworks::add_user_favorite_artwork)
+                .delete(favorites::artworks::remove_user_favorite_artwork),
         )
         .route(
             "/{id}/favorites/performances",

@@ -1,8 +1,9 @@
 use chrono::NaiveDate;
 use db::models::artist::NewArtist;
+use db::models::artwork::NewArtwork;
 use db::models::asset::{NewExternalAsset, NewInternalAsset};
 use db::models::soundbite::NewSoundbite;
-use db::queries::{artists, assets, soundbites};
+use db::queries::{artists, artworks, assets, soundbites};
 use sqlx::MySqlPool;
 
 fn internal_asset(hash_char: &str) -> NewInternalAsset {
@@ -47,6 +48,17 @@ async fn internal_and_external_assets_roundtrip(pool: MySqlPool) {
         .unwrap()
         .unwrap();
     assert_eq!(by_hash.id, internal.id);
+
+    for source_url in [Some("https://example.com/post/2"), None] {
+        assets::update_source_url(&pool, internal.id, source_url)
+            .await
+            .unwrap();
+        let fetched = assets::get_by_id(&pool, internal.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(fetched.source_url.as_deref(), source_url);
+    }
 
     let external = assets::create_external(
         &mut conn,
@@ -198,4 +210,33 @@ async fn reference_count_follows_join_rows(pool: MySqlPool) {
         .unwrap();
 
     assert_eq!(assets::reference_count(&pool, asset.id).await.unwrap(), 2);
+
+    let sample = assets::create_internal(&mut conn, &internal_asset("e"))
+        .await
+        .unwrap();
+    let thumbnail = assets::create_internal(&mut conn, &internal_asset("f"))
+        .await
+        .unwrap();
+    artworks::create(
+        &mut conn,
+        &NewArtwork {
+            created_by: None,
+            title: None,
+            media: "image".to_string(),
+            asset_id: asset.id,
+            sample_asset_id: Some(sample.id),
+            thumbnail_asset_id: Some(thumbnail.id),
+            width: Some(1),
+            height: Some(1),
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(assets::reference_count(&pool, asset.id).await.unwrap(), 3);
+    assert_eq!(assets::reference_count(&pool, sample.id).await.unwrap(), 1);
+    assert_eq!(
+        assets::reference_count(&pool, thumbnail.id).await.unwrap(),
+        1
+    );
 }

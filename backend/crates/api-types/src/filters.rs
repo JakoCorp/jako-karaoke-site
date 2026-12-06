@@ -32,6 +32,14 @@ pub enum FilterField {
     /// Performance date. The value is an inclusive `from..to` range of `YYYY-MM-DD` dates where
     /// either side may be empty.
     Date,
+    /// Artist credited as the illustrator of an artwork. Values are artist IDs.
+    Illustrator,
+    /// Artwork tag for people depicted in it. Values are tag IDs.
+    Character,
+    /// Artwork tag that describes it. Values are tag IDs.
+    General,
+    /// Artwork tag for data about the artwork or its file. Values are tag IDs.
+    Meta,
 }
 
 impl FilterField {
@@ -48,6 +56,10 @@ impl FilterField {
             Self::Instrument => "instrument",
             Self::Misc => "misc",
             Self::Date => "date",
+            Self::Illustrator => "illustrator",
+            Self::Character => "character",
+            Self::General => "general",
+            Self::Meta => "meta",
         }
     }
 }
@@ -67,6 +79,10 @@ impl std::str::FromStr for FilterField {
             "instrument" => Ok(Self::Instrument),
             "misc" => Ok(Self::Misc),
             "date" => Ok(Self::Date),
+            "illustrator" => Ok(Self::Illustrator),
+            "character" => Ok(Self::Character),
+            "general" => Ok(Self::General),
+            "meta" => Ok(Self::Meta),
             _ => Err(()),
         }
     }
@@ -78,6 +94,7 @@ impl std::str::FromStr for FilterField {
 pub enum FilterSubject {
     Performances,
     Songs,
+    Artworks,
 }
 
 /// A selectable filter value.

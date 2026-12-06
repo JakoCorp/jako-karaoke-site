@@ -1,6 +1,7 @@
 //! Top level router composition and middleware stack.
 
 pub(crate) mod artists;
+pub(crate) mod artworks;
 pub(crate) mod capabilities;
 pub(crate) mod common;
 pub(crate) mod filters;
@@ -62,6 +63,7 @@ pub fn build_router(state: AppState) -> Router {
         .allow_headers([CONTENT_TYPE]);
     Router::new()
         .nest("/api/artists", artists::router())
+        .nest("/api/artworks", artworks::router())
         .nest("/api/capabilities", capabilities::router())
         .nest("/api/filters", filters::router())
         .nest("/api/performances", performances::router())

@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 
 use api_types::{
     artists::ArtistImageInfo,
+    artworks::{ArtworkMedia, ArtworkResponse, ArtworkSummary, ArtworkTagGroup},
     assets::AssetInfo,
     common::ArtistInfo,
     performances::{AudioInfo, VideoInfo},
@@ -16,8 +17,8 @@ use api_types::{
 };
 use db::{
     models::{
-        Artist, Asset, Soundbite, SoundbitePlayerRow, Tag, UserSoundbitePlayRow, UserSuspensionRow,
-        playlist::Playlist,
+        Artist, Artwork, Asset, Soundbite, SoundbitePlayerRow, Tag, UserSoundbitePlayRow,
+        UserSuspensionRow, playlist::Playlist,
     },
     queries::{artists::ArtistImageRow, songs::SongImageRow},
 };
@@ -99,6 +100,82 @@ pub(crate) fn asset_info_from_row(
         external_url,
         hash,
     }
+}
+
+/// Converts an [`Asset`] to an [`AssetInfo`].
+pub(crate) fn asset_info(asset: Asset) -> AssetInfo {
+    asset_info_from_row(
+        asset.id,
+        asset.title,
+        asset.credits,
+        asset.source_url,
+        asset.storage_url,
+        asset.external_url,
+        asset.hash,
+    )
+}
+
+fn artwork_media(artwork: &Artwork) -> Result<ArtworkMedia, ApiError> {
+    artwork
+        .media
+        .parse()
+        .map_err(|()| ApiError::Internal(format!("unknown artwork media {:?}", artwork.media)))
+}
+
+/// Returns the public URL of the stored thumbnail of an artwork, if it has one.
+fn artwork_thumbnail_url(thumbnail: Option<Asset>) -> Result<Option<String>, ApiError> {
+    thumbnail
+        .map(|asset| {
+            asset.storage_url.ok_or_else(|| {
+                ApiError::Internal("artwork thumbnail has no storage url".to_string())
+            })
+        })
+        .transpose()
+}
+
+/// Combines an [`Artwork`] with its thumbnail [`Asset`] into an [`ArtworkSummary`].
+pub(crate) fn artwork_summary(
+    artwork: Artwork,
+    thumbnail: Option<Asset>,
+) -> Result<ArtworkSummary, ApiError> {
+    Ok(ArtworkSummary {
+        media: artwork_media(&artwork)?,
+        id: artwork.id,
+        title: artwork.title,
+        width: artwork.width,
+        height: artwork.height,
+        thumbnail_url: artwork_thumbnail_url(thumbnail)?,
+    })
+}
+
+/// The stored files of one artwork.
+pub(crate) struct ArtworkAssets {
+    pub original: Asset,
+    pub sample: Option<Asset>,
+    pub thumbnail: Option<Asset>,
+}
+
+/// Combines an [`Artwork`] with its assets, tags and favorite count into an
+/// [`ArtworkResponse`].
+pub(crate) fn artwork_response(
+    artwork: Artwork,
+    assets: ArtworkAssets,
+    tags: Vec<ArtworkTagGroup>,
+    favorite_count: u64,
+) -> Result<ArtworkResponse, ApiError> {
+    Ok(ArtworkResponse {
+        media: artwork_media(&artwork)?,
+        id: artwork.id,
+        title: artwork.title,
+        description: artwork.description,
+        width: artwork.width,
+        height: artwork.height,
+        original: asset_info(assets.original),
+        sample: assets.sample.map(asset_info),
+        thumbnail_url: artwork_thumbnail_url(assets.thumbnail)?,
+        tags,
+        favorite_count,
+    })
 }
 
 /// Converts a [`PerformanceAudioRow`] to an [`AudioInfo`].

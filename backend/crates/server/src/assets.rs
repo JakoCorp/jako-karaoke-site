@@ -25,6 +25,48 @@ pub(crate) struct UploadedAudio {
     pub source_url: Option<String>,
 }
 
+/// A file to write to the file store and record as an internal asset.
+pub(crate) struct NewFile<'a> {
+    pub subfolder: &'a str,
+    pub extension: &'a str,
+    pub data: &'a [u8],
+    /// SHA-256 hex digest of `data`.
+    pub hash: String,
+    pub title: Option<String>,
+    pub credits: Option<String>,
+    pub source_url: Option<String>,
+    pub length: Option<u32>,
+}
+
+/// Writes a file to the file store and records it as an internal asset.
+///
+/// Does not check for duplicates, so callers should look up an existing asset by hash first.
+///
+/// # Errors
+///
+/// Returns an internal error on storage or database failures.
+pub(crate) async fn store_file(state: &AppState, file: NewFile<'_>) -> Result<Asset, ApiError> {
+    let saved = state
+        .store
+        .save(file.subfolder, file.extension, file.data)
+        .await?;
+    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
+    let asset = queries::assets::create_internal(
+        &mut conn,
+        &NewInternalAsset {
+            title: file.title,
+            credits: file.credits,
+            source_url: file.source_url,
+            hash: file.hash,
+            storage_url: saved.storage_url,
+            internal_path: Some(saved.internal_path),
+            length: file.length,
+        },
+    )
+    .await?;
+    Ok(asset)
+}
+
 /// Stores an uploaded audio file as an asset under `subfolder` of the file store.
 ///
 /// Reuses the existing asset when a file with the same content hash was uploaded before.
@@ -51,22 +93,21 @@ pub(crate) async fn save_audio(
     if let Some(existing) = queries::assets::get_by_hash(&state.pool, &hash).await? {
         return Ok(existing);
     }
-    let saved = state.store.save(subfolder, ext, &upload.data).await?;
-    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
-    let asset = queries::assets::create_internal(
-        &mut conn,
-        &NewInternalAsset {
+    let length = media::audio_length(&upload.data);
+    store_file(
+        state,
+        NewFile {
+            subfolder,
+            extension: ext,
+            data: &upload.data,
+            hash,
             title,
             credits: upload.credits,
             source_url: upload.source_url,
-            hash,
-            storage_url: saved.storage_url,
-            internal_path: Some(saved.internal_path),
-            length: media::audio_length(&upload.data),
+            length,
         },
     )
-    .await?;
-    Ok(asset)
+    .await
 }
 
 /// Deletes an asset and its stored file when nothing references it anymore.

@@ -43,6 +43,29 @@ impl SongTagKind {
     }
 }
 
+/// Valid kind values when applying a tag to an artwork.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArtworkTagKind {
+    /// People depicted in the artwork.
+    Character,
+    /// Descriptors of the artwork.
+    General,
+    /// Data about the artwork or its file.
+    Meta,
+}
+
+impl ArtworkTagKind {
+    /// Returns the string stored in the database for this kind.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Character => "character",
+            Self::General => "general",
+            Self::Meta => "meta",
+        }
+    }
+}
+
 /// Valid kind values when applying a tag to a performance.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]

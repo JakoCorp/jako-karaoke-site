@@ -900,6 +900,432 @@
         ]
       }
     },
+    "/api/artworks": {
+      "get": {
+        "tags": [
+          "artworks"
+        ],
+        "operationId": "list_artworks",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, 1-indexed. Defaults to 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Items per page. Defaults to 20. The server enforces a maximum.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text search by title, description, illustrator name or tag name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Filter expressions like `illustrator:<id>,<id>` or `-general:<id>`, repeated for each\ncondition. All expressions must hold, values within one are alternatives.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Field to sort by. Defaults to `created`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkSort"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "description": "Sort direction. Defaults to `desc`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortDir"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged list of artworks with the tags of the page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "artworks"
+        ],
+        "operationId": "create_artwork",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtworkUploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created artwork",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a readable image or video, or invalid title or source URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The file already is an artwork",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/artworks/link": {
+      "post": {
+        "tags": [
+          "artworks"
+        ],
+        "operationId": "link_artwork",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkArtworkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created artwork",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a YouTube video link, unknown video, or invalid title",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The video already is an artwork",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/artworks/{id}": {
+      "get": {
+        "tags": [
+          "artworks"
+        ],
+        "operationId": "get_artwork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Artwork ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Artwork detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "artworks"
+        ],
+        "operationId": "update_artwork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Artwork ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateArtworkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated artwork",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid title or source URL",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "artworks"
+        ],
+        "operationId": "delete_artwork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Artwork ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/capabilities": {
       "get": {
         "tags": [
@@ -4879,6 +5305,323 @@
         ]
       }
     },
+    "/api/users/{id}/favorites/artworks": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "list_user_favorite_artworks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Page number, 1-indexed. Defaults to 1.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "description": "Items per page. Defaults to 20. The server enforces a maximum.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Text search by title, description, illustrator name or tag name.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "description": "Filter expressions like `illustrator:<id>,<id>` or `-general:<id>`, repeated for each\ncondition. All expressions must hold, values within one are alternatives.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Field to sort by. Defaults to `created`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ArtworkSort"
+            }
+          },
+          {
+            "name": "sort_dir",
+            "in": "query",
+            "description": "Sort direction. Defaults to `desc`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortDir"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paged list of the artworks this user marked as favorite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtworkListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/favorites/artworks/ids": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "list_user_favorite_artwork_ids",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "IDs of every artwork this user marked as favorite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/favorites/artworks/{artwork_id}": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "add_user_favorite_artwork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "artwork_id",
+            "in": "path",
+            "description": "Artwork ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Artwork is a favorite of this user"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Artwork not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "operationId": "remove_user_favorite_artwork",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "artwork_id",
+            "in": "path",
+            "description": "Artwork ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Artwork is not a favorite of this user"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/users/{id}/favorites/performances": {
       "get": {
         "tags": [
@@ -6912,6 +7655,284 @@
           }
         }
       },
+      "ArtworkListResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PagedResponse_ArtworkSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "tags"
+            ],
+            "properties": {
+              "tags": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ArtworkTagGroup"
+                },
+                "description": "Illustrators and tags of the artworks on the page, by field."
+              }
+            }
+          }
+        ],
+        "description": "Response body of the artwork list endpoints."
+      },
+      "ArtworkMedia": {
+        "type": "string",
+        "description": "Kind of file an artwork shows.",
+        "enum": [
+          "image",
+          "video",
+          "external"
+        ]
+      },
+      "ArtworkResponse": {
+        "type": "object",
+        "description": "Full artwork metadata returned by detail and mutation endpoints.",
+        "required": [
+          "id",
+          "media",
+          "original",
+          "tags",
+          "favorite_count"
+        ],
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Freeform description."
+          },
+          "favorite_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of users who marked this artwork as a favorite.",
+            "minimum": 0
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Height in pixels as displayed, true size for images only. Absent when unknown.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique identifier."
+          },
+          "media": {
+            "$ref": "#/components/schemas/ArtworkMedia"
+          },
+          "original": {
+            "$ref": "#/components/schemas/AssetInfo",
+            "description": "The uploaded image or video, or the linked video. Its `source_url` is the link to the\noriginal post."
+          },
+          "sample": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AssetInfo",
+                "description": "Medium sized rendition for viewing. Absent when the image is small enough to be shown as\nis."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtworkTagGroup"
+            },
+            "description": "Illustrators and tags of this artwork, by field."
+          },
+          "thumbnail_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "URL of the thumbnail, if there is one."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display title."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Width in pixels as displayed, true size for images only. Absent when unknown.",
+            "minimum": 0
+          }
+        }
+      },
+      "ArtworkSort": {
+        "type": "string",
+        "description": "Field to sort artworks by in list endpoints.",
+        "enum": [
+          "created",
+          "favorite_count"
+        ]
+      },
+      "ArtworkSummary": {
+        "type": "object",
+        "description": "Lean artwork representation returned by list endpoints.\n\nContains enough to render a grid tile without a follow up request.",
+        "required": [
+          "id",
+          "media"
+        ],
+        "properties": {
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Height in pixels as displayed, true size for images only. Absent when unknown.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique identifier."
+          },
+          "media": {
+            "$ref": "#/components/schemas/ArtworkMedia"
+          },
+          "thumbnail_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "URL of the thumbnail, if there is one."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display title."
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Width in pixels as displayed, true size for images only. Absent when unknown.",
+            "minimum": 0
+          }
+        }
+      },
+      "ArtworkTagAssignment": {
+        "type": "object",
+        "description": "A tag paired with its kind for application to an artwork.",
+        "required": [
+          "tag_id",
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ArtworkTagKind",
+            "description": "Semantic category of this tag on the artwork."
+          },
+          "tag_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "ID of the tag to apply."
+          }
+        }
+      },
+      "ArtworkTagCount": {
+        "type": "object",
+        "description": "An illustrator or tag with the number of artworks that have it.",
+        "required": [
+          "id",
+          "name",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of artworks that have it.",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          }
+        }
+      },
+      "ArtworkTagGroup": {
+        "type": "object",
+        "description": "The illustrators or tags of one filter field.",
+        "required": [
+          "field",
+          "values"
+        ],
+        "properties": {
+          "field": {
+            "$ref": "#/components/schemas/FilterField"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtworkTagCount"
+            }
+          }
+        }
+      },
+      "ArtworkTagKind": {
+        "type": "string",
+        "description": "Valid kind values when applying a tag to an artwork.",
+        "enum": [
+          "character",
+          "general",
+          "meta"
+        ]
+      },
+      "ArtworkUploadForm": {
+        "type": "object",
+        "description": "Placeholder schema for the artwork multipart upload body.",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "JPEG, PNG, GIF or WebP image, or MP4 or WebM video."
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Link to the original post of the artwork. Must be an `http` or `https` URL."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AssetInfo": {
         "type": "object",
         "description": "Common fields describing a media asset, whether internally hosted or externally referenced.\n\nExactly one of `storage_url` or `external_url` is non-null per asset.",
@@ -7415,7 +8436,11 @@
           "modifier",
           "instrument",
           "misc",
-          "date"
+          "date",
+          "illustrator",
+          "character",
+          "general",
+          "meta"
         ]
       },
       "FilterSubject": {
@@ -7423,7 +8448,8 @@
         "description": "The kind of result a filter catalog is for.",
         "enum": [
           "performances",
-          "songs"
+          "songs",
+          "artworks"
         ]
       },
       "GrantCapabilityRequest": {
@@ -7472,6 +8498,26 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "LinkArtworkRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/artworks/link`.",
+        "required": [
+          "external_url"
+        ],
+        "properties": {
+          "external_url": {
+            "type": "string",
+            "description": "The YouTube video URL to reference."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display title. A blank title is stored as absent."
           }
         }
       },
@@ -7640,6 +8686,90 @@
                   "type": "integer",
                   "format": "int64",
                   "description": "Number of songs for which this artist is credited as an original artist.",
+                  "minimum": 0
+                }
+              }
+            },
+            "description": "Items on the current page."
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The page that was returned, 1-indexed.",
+            "minimum": 0
+          },
+          "per_page": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Items per page as applied by the server (may be less than requested if capped).",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total number of matching items across all pages.",
+            "minimum": 0
+          }
+        }
+      },
+      "PagedResponse_ArtworkSummary": {
+        "type": "object",
+        "description": "Generic envelope returned by all paginated list endpoints.",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "per_page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "Lean artwork representation returned by list endpoints.\n\nContains enough to render a grid tile without a follow up request.",
+              "required": [
+                "id",
+                "media"
+              ],
+              "properties": {
+                "height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "Height in pixels as displayed, true size for images only. Absent when unknown.",
+                  "minimum": 0
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "Unique identifier."
+                },
+                "media": {
+                  "$ref": "#/components/schemas/ArtworkMedia"
+                },
+                "thumbnail_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "URL of the thumbnail, if there is one."
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Display title."
+                },
+                "width": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "Width in pixels as displayed, true size for images only. Absent when unknown.",
                   "minimum": 0
                 }
               }
@@ -9211,6 +10341,52 @@
           "name": {
             "type": "string",
             "description": "Display name."
+          }
+        }
+      },
+      "UpdateArtworkRequest": {
+        "type": "object",
+        "description": "Request body for `PUT /api/artworks/{id}`.",
+        "required": [
+          "artist_ids",
+          "tags"
+        ],
+        "properties": {
+          "artist_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Replaces the full set of credited illustrators."
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Freeform description. A blank description is stored as absent."
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Link to the original post of the artwork. Must be an `http` or `https` URL."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtworkTagAssignment"
+            },
+            "description": "Replaces all existing tags."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display title. A blank title is stored as absent."
           }
         }
       },

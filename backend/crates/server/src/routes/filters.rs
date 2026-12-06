@@ -19,9 +19,9 @@ use crate::{
     state::AppState,
 };
 
-/// Fields offered in the catalog. Fields backed by large lists, such as artists and songs, are
-/// left out.
-const CATALOG_FIELDS: [FilterField; 7] = [
+/// Fields offered in the catalog of performances and songs. Fields backed by large lists, such
+/// as artists and songs, are left out.
+const PERFORMANCE_CATALOG_FIELDS: [FilterField; 7] = [
     FilterField::Genre,
     FilterField::Source,
     FilterField::Language,
@@ -29,6 +29,15 @@ const CATALOG_FIELDS: [FilterField; 7] = [
     FilterField::Instrument,
     FilterField::Misc,
     FilterField::Date,
+];
+
+/// Fields offered in the catalog and the page tags of artworks. Illustrators are bounded because
+/// only artists with artwork are listed.
+pub(crate) const ARTWORK_CATALOG_FIELDS: [FilterField; 4] = [
+    FilterField::Illustrator,
+    FilterField::Character,
+    FilterField::General,
+    FilterField::Meta,
 ];
 
 #[derive(utoipa::OpenApi)]
@@ -60,6 +69,14 @@ fn db_subject(subject: FilterSubject) -> Subject {
     match subject {
         FilterSubject::Performances => Subject::Performance,
         FilterSubject::Songs => Subject::Song,
+        FilterSubject::Artworks => Subject::Artwork,
+    }
+}
+
+fn catalog_fields(subject: Subject) -> &'static [FilterField] {
+    match subject {
+        Subject::Performance | Subject::Song => &PERFORMANCE_CATALOG_FIELDS,
+        Subject::Artwork => &ARTWORK_CATALOG_FIELDS,
     }
 }
 
@@ -108,7 +125,7 @@ pub(crate) async fn get_filter_catalog(
     let subject = db_subject(params.subject.unwrap_or(FilterSubject::Performances));
 
     let mut groups = Vec::new();
-    for field in CATALOG_FIELDS {
+    for &field in catalog_fields(subject) {
         if !applies_to(field, subject) {
             continue;
         }

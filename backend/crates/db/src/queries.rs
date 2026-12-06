@@ -1,6 +1,8 @@
 //! Query functions organized by table, each returning typed model structs.
 
 pub mod artists;
+pub mod artwork_favorites;
+pub mod artworks;
 pub mod assets;
 pub mod capabilities;
 pub mod lyrics;

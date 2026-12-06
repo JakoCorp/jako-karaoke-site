@@ -53,6 +53,11 @@ async fn main() {
 
     let http_client = reqwest::Client::new();
 
+    let has_ffmpeg = video::is_available().await;
+    if !has_ffmpeg {
+        tracing::warn!("ffmpeg not found, uploaded videos get no thumbnail");
+    }
+
     let state = AppState {
         pool,
         store,
@@ -60,6 +65,7 @@ async fn main() {
         twitch_oauth,
         discord_oauth,
         http_client,
+        has_ffmpeg,
     };
     tasks::spawn_background_tasks(state.pool.clone(), &state.config);
 
