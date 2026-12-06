@@ -12,6 +12,8 @@ This project is open to contributions. The following guide will help set up the 
 
 [`Rust`](https://rustup.rs/) is required only if working on the backend.
 
+[FFmpeg](https://ffmpeg.org/) is optional and only used by a backend run outside of Docker, for thumbnails of uploaded videos. See the [backend](./backend#ffmpeg).
+
 1. Fork the project
 
 2. Clone the fork with `git`
