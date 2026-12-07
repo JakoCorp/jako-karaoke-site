@@ -97,10 +97,10 @@ export function galleryPathFor(field: string, { id, name }: FilterValue): string
 }
 
 /**
- * Search text, filters, sort and paging of the gallery, kept in the encoded `query` search param.
+ * The gallery search (text, filters, sort and paging), stored in the `query` search param.
  *
- * Changes update the current page, or open `resultsPath` with the new search when the current
- * page is another one, such as an artwork. `params` can be passed straight to the artworks query.
+ * Changes apply to the current page, or open `resultsPath` when on another page such as an
+ * artwork. `params` go straight to the artworks query.
  */
 export function useGallerySearch(resultsPath?: string) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -183,8 +183,8 @@ export function useGallerySearch(resultsPath?: string) {
 }
 
 /**
- * Text typed into the gallery search box. It is passed to `setQ` once typing pauses, and follows
- * `q` when that changes elsewhere, such as on back navigation.
+ * Text of the search box, passed to `setQ` once typing pauses and reset when `q` changes
+ * elsewhere, such as on back navigation.
  */
 export function useGallerySearchText(q: string, setQ: (next: string) => void) {
   const [inputValue, setInputValue] = useState(q);

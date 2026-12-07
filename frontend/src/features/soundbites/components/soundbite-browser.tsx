@@ -9,7 +9,7 @@ import { PER_PAGE_OPTIONS, useSoundbiteSearch } from "../use-soundbite-search";
 import { SoundbiteRow } from "./row";
 
 interface Props {
-  /** Lists only the favorites of this user instead of every soundbite. */
+  /** ID of the user whose favorites to list. Every soundbite is listed when absent. */
   favoritesOf?: string;
 }
 
