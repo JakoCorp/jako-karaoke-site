@@ -9,7 +9,7 @@ interface SoundbiteFavoriteAction {
   toggle: () => void;
 }
 
-/** Returns the favorite state of a soundbite for the signed in user and the action to flip it. */
+/** Whether the signed in user has favorited the soundbite, and a function to toggle it. */
 export function useSoundbiteFavoriteAction(soundbite: SoundbiteResponse): SoundbiteFavoriteAction {
   const userId = useAuthStore((state) => state.user?.id ?? null);
   const isFavorite = useIsFavoriteSoundbite(userId, soundbite.id);

@@ -71,9 +71,9 @@ function withState(prev: URLSearchParams, partial: Partial<PlaylistState>): URLS
 }
 
 /**
- * Search text and sort of a playlist list page, kept in the encoded `query` search param.
+ * The playlist search (text and sort), stored in the `query` search param.
  *
- * `params` can be passed straight to the infinite playlist queries.
+ * `params` go straight to the infinite playlist queries.
  */
 export function usePlaylistSearch() {
   const [searchParams, setSearchParams] = useSearchParams();

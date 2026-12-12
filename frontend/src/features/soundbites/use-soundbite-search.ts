@@ -61,9 +61,9 @@ function withState(prev: URLSearchParams, partial: Partial<SoundbiteState>): URL
 }
 
 /**
- * Search text, sort and paging of the soundbites page, kept in the encoded `query` search param.
+ * The soundbites search (text, sort and paging), stored in the `query` search param.
  *
- * `params` can be passed straight to the soundbites query.
+ * `params` go straight to the soundbites query.
  */
 export function useSoundbiteSearch() {
   const [searchParams, setSearchParams] = useSearchParams();

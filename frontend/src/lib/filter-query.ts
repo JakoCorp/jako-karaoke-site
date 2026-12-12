@@ -121,7 +121,7 @@ export function dateRangeValue(range: DateRange): FilterValue {
   return { id, name: `${range.from ?? "…"} – ${range.to ?? "…"}` };
 }
 
-/** Returns the chip holding the included or excluded values of `field`, if any. */
+/** Returns the first chip of `field` and `exclude`, if any. */
 export function findChip(
   chips: readonly FilterChip[],
   field: string,
@@ -135,10 +135,21 @@ export function chipHasValue(chip: FilterChip | undefined, valueId: string): boo
   return chip?.values.some((value) => value.id === valueId) ?? false;
 }
 
+/** Returns whether a chip of `field` and `exclude` holds the value `valueId`. */
+export function fieldHasValue(
+  chips: readonly FilterChip[],
+  field: string,
+  exclude: boolean,
+  valueId: string,
+): boolean {
+  return chips.some(
+    (chip) => chip.field === field && chip.exclude === exclude && chipHasValue(chip, valueId),
+  );
+}
+
 /**
- * Adds `value` to the chip for `field` and `exclude`, creating the chip when it does not exist.
- * A value already held by either chip of the field is ignored, so a value is never both included
- * and excluded.
+ * Adds `value` to the first chip of `field` and `exclude`, creating it if needed. Does nothing
+ * when any chip of the field already holds the value, included or excluded.
  */
 export function addChipValue(
   chips: readonly FilterChip[],
@@ -146,10 +157,13 @@ export function addChipValue(
   exclude: boolean,
   value: FilterValue,
 ): FilterChip[] {
-  const chip = findChip(chips, field, exclude);
-  if (chipHasValue(chip, value.id) || chipHasValue(findChip(chips, field, !exclude), value.id)) {
+  if (
+    fieldHasValue(chips, field, exclude, value.id) ||
+    fieldHasValue(chips, field, !exclude, value.id)
+  ) {
     return [...chips];
   }
+  const chip = findChip(chips, field, exclude);
   if (!chip) return [...chips, { field, exclude, values: [value] }];
   return chips.map((existing) =>
     existing === chip ? { ...chip, values: [...chip.values, value] } : existing,
@@ -177,7 +191,7 @@ export function toggleChipValue(
   exclude: boolean,
   value: FilterValue,
 ): FilterChip[] {
-  return chipHasValue(findChip(chips, field, exclude), value.id)
+  return fieldHasValue(chips, field, exclude, value.id)
     ? removeChipValue(chips, field, exclude, value.id)
     : addChipValue(chips, field, exclude, value);
 }

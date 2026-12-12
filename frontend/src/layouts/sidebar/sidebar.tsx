@@ -4,6 +4,7 @@ import {
   HardDriveIcon,
   HeartIcon,
   HouseIcon,
+  ImagesIcon,
   InfoIcon,
   MagnifyingGlassIcon,
   MicrophoneIcon,
@@ -62,6 +63,12 @@ export function Sidebar({ open, onClose }: SidebarProps) {
         <NavItem to="/favorites" label="Favorites" icon={HeartIcon} onClick={onClose} />
         <NavItem to="/my-playlists" label="My Playlists" icon={QueueIcon} onClick={onClose} />
         <NavItem to="/local" label="Local" icon={HardDriveIcon} onClick={onClose} />
+
+        <div className="nav-divider" />
+
+        <p className="sidebar-section-label">Misc</p>
+
+        <NavItem to="/gallery" label="Art Gallery" icon={ImagesIcon} onClick={onClose} />
 
         <div className="nav-divider" />
       </nav>

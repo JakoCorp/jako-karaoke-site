@@ -4,13 +4,14 @@ import { useNavigate } from "react-router";
 import { useAuthStore } from "@/store/auth";
 
 import { ArtistsAdminTab } from "./artists/tab";
+import { ArtworksAdminTab } from "./artworks/tab";
 import { PerformancesAdminTab } from "./performances/tab";
 import { SongsAdminTab } from "./songs/tab";
 import { SoundbitesAdminTab } from "./soundbites/tab";
 import { TagsAdminTab } from "./tags/tab";
 import { UsersAdminTab } from "./users/tab";
 
-type AdminTab = "users" | "performances" | "soundbites" | "songs" | "artists" | "tags";
+type AdminTab = "users" | "performances" | "soundbites" | "songs" | "artists" | "artworks" | "tags";
 
 const ALL_TABS: { id: AdminTab; label: string; capability: string }[] = [
   { id: "users", label: "Users", capability: "capabilities:manage" },
@@ -18,6 +19,7 @@ const ALL_TABS: { id: AdminTab; label: string; capability: string }[] = [
   { id: "soundbites", label: "Soundbites", capability: "soundbites:manage_any" },
   { id: "songs", label: "Songs", capability: "songs:manage_any" },
   { id: "artists", label: "Artists", capability: "artists:manage_any" },
+  { id: "artworks", label: "Artworks", capability: "artworks:manage_any" },
   { id: "tags", label: "Tags", capability: "tags:manage_any" },
 ];
 
@@ -58,6 +60,7 @@ export function AdminPage() {
         {activeTab === "soundbites" && <SoundbitesAdminTab />}
         {activeTab === "songs" && <SongsAdminTab />}
         {activeTab === "artists" && <ArtistsAdminTab />}
+        {activeTab === "artworks" && <ArtworksAdminTab />}
         {activeTab === "tags" && <TagsAdminTab />}
       </div>
     </div>
