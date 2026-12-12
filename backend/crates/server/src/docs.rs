@@ -8,9 +8,9 @@ use utoipa_swagger_ui::SwaggerUi;
 use crate::{
     auth::AuthApi,
     routes::{
-        artists::ArtistsApi, capabilities::CapabilitiesApi, filters::FiltersApi,
-        performances::PerformancesApi, playlists::PlaylistsApi, songs::SongsApi,
-        soundbites::SoundbitesApi, tags::TagsApi, users::UsersApi,
+        artists::ArtistsApi, artworks::ArtworksApi, capabilities::CapabilitiesApi,
+        filters::FiltersApi, performances::PerformancesApi, playlists::PlaylistsApi,
+        songs::SongsApi, soundbites::SoundbitesApi, tags::TagsApi, users::UsersApi,
     },
     state::AppState,
 };
@@ -18,6 +18,7 @@ use crate::{
 /// Assembles the merged OpenAPI spec from all API groups.
 pub fn openapi_spec() -> utoipa::openapi::OpenApi {
     let mut spec = ArtistsApi::openapi();
+    spec.merge(ArtworksApi::openapi());
     spec.merge(CapabilitiesApi::openapi());
     spec.merge(FiltersApi::openapi());
     spec.merge(PerformancesApi::openapi());

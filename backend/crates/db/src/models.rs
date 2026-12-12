@@ -1,6 +1,7 @@
 //! Database model types: row structs and their `New`/`Update` input counterparts.
 
 pub mod artist;
+pub mod artwork;
 pub mod asset;
 pub mod lyrics;
 pub mod pending_oauth;
@@ -19,6 +20,7 @@ pub mod user_settings;
 pub mod user_suspension;
 
 pub use artist::{Artist, ArtistLink, NewArtist, NewArtistLink, UpdateArtist};
+pub use artwork::{Artwork, NewArtwork, UpdateArtwork};
 pub use asset::{Asset, NewExternalAsset, NewInternalAsset};
 pub use lyrics::{Lyrics, NewLyrics};
 pub use pending_oauth::PendingOAuth;

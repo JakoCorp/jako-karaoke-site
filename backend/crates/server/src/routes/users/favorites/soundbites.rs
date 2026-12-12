@@ -10,6 +10,7 @@ use uuid::Uuid;
 use api_types::{common::ErrorResponse, pagination::PagedResponse, soundbites::SoundbiteResponse};
 use db::queries::{self, soundbites::SoundbiteFilter};
 
+use super::require_owner;
 use crate::{
     auth::middleware::AuthUser,
     error::ApiError,
@@ -20,14 +21,6 @@ use crate::{
     },
     state::AppState,
 };
-
-fn require_owner(auth: &AuthUser, user_id: Uuid) -> Result<(), ApiError> {
-    if auth.user_id == user_id {
-        Ok(())
-    } else {
-        Err(ApiError::Forbidden)
-    }
-}
 
 #[utoipa::path(
     get,

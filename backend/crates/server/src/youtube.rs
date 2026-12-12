@@ -1,16 +1,21 @@
-//! YouTube Data API lookups for externally linked media.
+//! YouTube lookups for externally linked media.
 
 use std::time::Duration;
 
-use reqwest::Url;
+use axum::body::Bytes;
+use reqwest::{StatusCode, Url};
 use serde::Deserialize;
 use tracing::warn;
 
 use crate::state::AppState;
 
 const VIDEOS_ENDPOINT: &str = "https://www.googleapis.com/youtube/v3/videos";
+const THUMBNAILS_BASE: &str = "https://i.ytimg.com/vi";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const VIDEO_ID_LENGTH: usize = 11;
+
+/// Thumbnails to try, largest first. Only the last one exists for every video.
+const THUMBNAIL_NAMES: [&str; 2] = ["maxresdefault", "mqdefault"];
 
 #[derive(Deserialize)]
 struct VideosResponse {
@@ -76,15 +81,46 @@ async fn fetch_length(
         .and_then(|item| parse_iso8601_duration(&item.content_details.duration)))
 }
 
-/// Extracts the video ID from a watch URL.
-fn extract_video_id(external_url: &str) -> Option<String> {
+/// Downloads the largest available JPEG thumbnail of a video. Returns `Ok(None)` when the video
+/// does not exist.
+pub(crate) async fn thumbnail(
+    client: &reqwest::Client,
+    video_id: &str,
+) -> Result<Option<Bytes>, reqwest::Error> {
+    for name in THUMBNAIL_NAMES {
+        let response = client
+            .get(format!("{THUMBNAILS_BASE}/{video_id}/{name}.jpg"))
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await?;
+        if response.status() == StatusCode::NOT_FOUND {
+            continue;
+        }
+        return Ok(Some(response.error_for_status()?.bytes().await?));
+    }
+    Ok(None)
+}
+
+/// Returns the canonical watch URL of a video, so links to the same video compare equal.
+pub(crate) fn watch_url(video_id: &str) -> String {
+    format!("https://www.youtube.com/watch?v={video_id}")
+}
+
+/// Extracts the video ID from a watch, Shorts or `youtu.be` URL.
+pub(crate) fn extract_video_id(external_url: &str) -> Option<String> {
     let url = Url::parse(external_url).ok()?;
     let video_id = match url.host_str()? {
         "youtu.be" => url.path_segments()?.next()?.to_string(),
-        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" => url
-            .query_pairs()
-            .find(|(key, _)| key == "v")
-            .map(|(_, value)| value.into_owned())?,
+        "youtube.com" | "www.youtube.com" | "m.youtube.com" | "music.youtube.com" => {
+            let mut segments = url.path_segments()?;
+            if segments.next() == Some("shorts") {
+                segments.next()?.to_string()
+            } else {
+                url.query_pairs()
+                    .find(|(key, _)| key == "v")
+                    .map(|(_, value)| value.into_owned())?
+            }
+        }
         _ => return None,
     };
     let is_valid = video_id.len() == VIDEO_ID_LENGTH

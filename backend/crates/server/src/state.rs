@@ -24,4 +24,5 @@ pub struct AppState {
     pub twitch_oauth: Arc<OAuthClient>,
     pub discord_oauth: Arc<OAuthClient>,
     pub http_client: reqwest::Client,
+    pub has_ffmpeg: bool,
 }

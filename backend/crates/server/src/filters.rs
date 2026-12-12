@@ -2,7 +2,7 @@
 
 use api_types::{
     filters::FilterField,
-    tags::{PerformanceTagKind, SongTagKind},
+    tags::{ArtworkTagKind, PerformanceTagKind, SongTagKind},
 };
 use chrono::NaiveDate;
 use db::filter::{Clause, FilterTarget, Subject, TagScope};
@@ -28,6 +28,10 @@ pub fn target_for(field: FilterField) -> Option<FilterTarget> {
         kind: kind.as_str(),
         scope: TagScope::Performance,
     };
+    let artwork_tag = |kind: ArtworkTagKind| FilterTarget::Tag {
+        kind: kind.as_str(),
+        scope: TagScope::Artwork,
+    };
 
     match field {
         FilterField::Singer => Some(FilterTarget::Singer),
@@ -42,14 +46,30 @@ pub fn target_for(field: FilterField) -> Option<FilterTarget> {
             kind: SongTagKind::Misc.as_str(),
             scope: TagScope::Either,
         }),
+        FilterField::Illustrator => Some(FilterTarget::Illustrator),
+        FilterField::Character => Some(artwork_tag(ArtworkTagKind::Character)),
+        FilterField::General => Some(artwork_tag(ArtworkTagKind::General)),
+        FilterField::Meta => Some(artwork_tag(ArtworkTagKind::Meta)),
         FilterField::Date => None,
     }
+}
+
+/// Returns whether `field` only filters artworks.
+fn is_artwork_field(field: FilterField) -> bool {
+    matches!(
+        field,
+        FilterField::Illustrator
+            | FilterField::Character
+            | FilterField::General
+            | FilterField::Meta
+    )
 }
 
 /// Returns whether `field` can filter the given kind of result.
 pub fn applies_to(field: FilterField, subject: Subject) -> bool {
     match subject {
-        Subject::Performance => true,
+        Subject::Performance => !is_artwork_field(field),
+        Subject::Artwork => is_artwork_field(field),
         Subject::Song => matches!(
             field,
             FilterField::Singer

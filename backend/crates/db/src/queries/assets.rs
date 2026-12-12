@@ -93,8 +93,13 @@ pub async fn reference_count(
             (SELECT COUNT(*) FROM performance_audios WHERE asset_id = ?) + \
             (SELECT COUNT(*) FROM performance_videos WHERE asset_id = ?) + \
             (SELECT COUNT(*) FROM soundbites WHERE asset_id = ?) + \
-            (SELECT COUNT(*) FROM user_avatars WHERE asset_id = ?)",
+            (SELECT COUNT(*) FROM user_avatars WHERE asset_id = ?) + \
+            (SELECT COUNT(*) FROM artworks \
+                WHERE asset_id = ? OR sample_asset_id = ? OR thumbnail_asset_id = ?)",
     )
+    .bind(asset_id)
+    .bind(asset_id)
+    .bind(asset_id)
     .bind(asset_id)
     .bind(asset_id)
     .bind(asset_id)
@@ -140,6 +145,23 @@ pub async fn create_external(conn: &mut MySqlConnection, new: &NewExternalAsset)
     .fetch_one(conn)
     .await
     .map_err(DbError::from)
+}
+
+/// Sets or clears the source link of an asset.
+///
+/// The asset is shared by everything that references it.
+pub async fn update_source_url(
+    executor: impl Executor<'_, Database = MySql>,
+    id: Uuid,
+    source_url: Option<&str>,
+) -> Result<()> {
+    sqlx::query("UPDATE assets SET source_url = ? WHERE id = ?")
+        .bind(source_url)
+        .bind(id)
+        .execute(executor)
+        .await
+        .map(|_| ())
+        .map_err(DbError::from)
 }
 
 /// Returns the internal path of every stored asset.
