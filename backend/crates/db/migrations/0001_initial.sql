@@ -333,3 +333,49 @@ CREATE TABLE IF NOT EXISTS soundbite_favorites (
     PRIMARY KEY (user_id, soundbite_id),
     INDEX (soundbite_id)
 ) ENGINE = InnoDB;
+
+-- Artworks
+-- media is image, video or external. The original, thumbnail and sample are separate assets.
+-- The thumbnail, sample and size are optional.
+CREATE TABLE IF NOT EXISTS artworks (
+    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
+    created_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
+    title VARCHAR(256) NULL,
+    description TEXT NULL,
+    media VARCHAR(16) NOT NULL,
+    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
+    sample_asset_id BINARY(16) NULL REFERENCES assets (id),
+    thumbnail_asset_id BINARY(16) NULL REFERENCES assets (id),
+    width INT UNSIGNED NULL,
+    height INT UNSIGNED NULL,
+    PRIMARY KEY (id),
+    UNIQUE INDEX (asset_id),
+    INDEX (sample_asset_id),
+    INDEX (thumbnail_asset_id)
+) ENGINE = InnoDB;
+
+-- Artwork <-> Artist (M2M)
+-- The illustrators of an artwork.
+CREATE TABLE IF NOT EXISTS artwork_artists (
+    artwork_id BINARY(16) NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
+    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+    PRIMARY KEY (artwork_id, artist_id),
+    INDEX (artist_id)
+) ENGINE = InnoDB;
+
+-- Artwork <-> Tag (M2M)
+CREATE TABLE IF NOT EXISTS artwork_tags (
+    artwork_id BINARY(16) NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
+    tag_id BINARY(16) NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+    kind VARCHAR(32) NOT NULL,
+    PRIMARY KEY (artwork_id, tag_id),
+    INDEX (tag_id)
+) ENGINE = InnoDB;
+
+-- Artwork favorites
+CREATE TABLE IF NOT EXISTS artwork_favorites (
+    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    artwork_id BINARY(16) NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, artwork_id),
+    INDEX (artwork_id)
+) ENGINE = InnoDB;

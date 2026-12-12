@@ -31,6 +31,10 @@ Configuration is read from environment variables at startup. For local developme
 
 MariaDB is used for this backend. Migration files live in `crates/db/migrations/` and are applied automatically on startup.
 
+## FFmpeg
+
+[FFmpeg](https://ffmpeg.org/) is optional, for video thumbnails. The Docker image includes it, otherwise install it yourself. The `video` crate tests need it too.
+
 ## OAuth
 
 ### Twitch
@@ -77,9 +81,12 @@ For further information or if it has changed, [see their documentation](https://
 | `db` | Database models, queries, and migrations |
 | `api-types` | Shared request and response types |
 | `backup` | Logical MariaDB dump and zip archive format used by backups |
+| `imaging` | WebP thumbnail and sample renditions of uploaded images |
+| `video` | Still frames of videos, taken with FFmpeg |
 
 The API documentation is at `{BASE_URL}/docs`.
 
 ## Misc
 
 - This backend assumes that `FRONTEND_URL` is SPA (Single Page App) since it uses that for the CORS assignment (with `credentials: 'include'`)
+- Building requires a C compiler (e.g. `build-essential` on Debian or Ubuntu), since the `imaging` crate compiles libwebp from source

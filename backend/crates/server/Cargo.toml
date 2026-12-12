@@ -34,6 +34,7 @@ croner = { workspace = true }
 db = { workspace = true }
 getrandom = { workspace = true }
 hex = { workspace = true }
+imaging = { workspace = true }
 lofty = { workspace = true }
 mime_guess = { workspace = true }
 oauth2 = { workspace = true }
@@ -50,6 +51,7 @@ tracing-subscriber = { workspace = true }
 utoipa = { workspace = true }
 utoipa-swagger-ui = { workspace = true }
 uuid = { workspace = true }
+video = { workspace = true }
 
 [dev-dependencies]
 sqlx = { workspace = true }

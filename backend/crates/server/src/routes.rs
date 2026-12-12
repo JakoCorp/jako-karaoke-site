@@ -13,11 +13,33 @@ pub(crate) mod users;
 
 use axum::{
     Router,
-    http::{HeaderValue, Method, header::CONTENT_TYPE},
+    body::Body,
+    http::{
+        HeaderValue, Method, Response,
+        header::{CACHE_CONTROL, CONTENT_TYPE},
+    },
 };
-use tower_http::{cors::CorsLayer, services::ServeDir, trace::TraceLayer};
+use tower_http::{
+    cors::CorsLayer, services::ServeDir, set_header::SetResponseHeaderLayer, trace::TraceLayer,
+};
 
 use crate::{auth, docs, state::AppState};
+
+/// Serves the file store at `/files`.
+///
+/// Stored files are never rewritten, so successful responses are marked immutable.
+fn files_router(storage_path: &str) -> Router<AppState> {
+    let cache_control =
+        SetResponseHeaderLayer::overriding(CACHE_CONTROL, |response: &Response<Body>| {
+            response
+                .status()
+                .is_success()
+                .then(|| HeaderValue::from_static("public, max-age=31536000, immutable"))
+        });
+    Router::new()
+        .nest_service("/files", ServeDir::new(storage_path))
+        .layer(cache_control)
+}
 
 /// Assembles the full application router with CORS, tracing, and all subrouters.
 pub fn build_router(state: AppState) -> Router {
@@ -49,7 +71,7 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/api/tags", tags::router())
         .nest("/api/users", users::router())
         .nest("/auth", auth::router(state.config.dev_auth))
-        .nest_service("/files", ServeDir::new(storage_path))
+        .merge(files_router(&storage_path))
         .merge(docs::router())
         .layer(TraceLayer::new_for_http())
         .layer(cors)
