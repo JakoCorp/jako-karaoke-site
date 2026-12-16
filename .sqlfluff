@@ -1,4 +1,4 @@
 [sqlfluff]
-dialect = mariadb
-exclude_rules = RF04
+dialect = postgres
+exclude_rules = RF04, PG01
 max_line_length = 120
