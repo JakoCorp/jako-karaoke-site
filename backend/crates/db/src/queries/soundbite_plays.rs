@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -136,22 +136,15 @@ pub async fn counts_batch(
         return Ok(HashMap::new());
     }
 
-    let mut builder = QueryBuilder::new(
+    sqlx::query_as::<_, (Uuid, i64)>(
         "SELECT soundbite_id, count(*) FROM soundbite_plays \
-         WHERE counted_at IS NOT NULL AND soundbite_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for soundbite_id in soundbite_ids {
-        separated.push_bind(soundbite_id);
-    }
-    builder.push(") GROUP BY soundbite_id");
-
-    builder
-        .build_query_as::<(Uuid, i64)>()
-        .fetch_all(executor)
-        .await
-        .map(|rows| rows.into_iter().collect())
-        .map_err(DbError::from)
+         WHERE counted_at IS NOT NULL AND soundbite_id = ANY($1) GROUP BY soundbite_id",
+    )
+    .bind(soundbite_ids)
+    .fetch_all(executor)
+    .await
+    .map(|rows| rows.into_iter().collect())
+    .map_err(DbError::from)
 }
 
 /// Returns a page of the users who have counted plays on a soundbite, most plays first.

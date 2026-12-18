@@ -281,23 +281,16 @@ pub async fn get_artists_batch(
         description: Option<String>,
     }
 
-    let mut builder = QueryBuilder::new(
+    let rows = sqlx::query_as::<_, Row>(
         "SELECT sa.soundbite_id, a.id, a.name, a.description \
          FROM artists a \
          JOIN soundbite_artists sa ON sa.artist_id = a.id \
-         WHERE sa.soundbite_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for soundbite_id in soundbite_ids {
-        separated.push_bind(soundbite_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<Row> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE sa.soundbite_id = ANY($1)",
+    )
+    .bind(soundbite_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_soundbite: HashMap<Uuid, Vec<Artist>> = HashMap::new();
     for row in rows {
@@ -327,13 +320,13 @@ pub async fn set_artists(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO soundbite_artists (soundbite_id, artist_id) VALUES ($1, $2)")
-            .bind(soundbite_id)
-            .bind(artist_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query(
+        "INSERT INTO soundbite_artists (soundbite_id, artist_id) SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(soundbite_id)
+    .bind(artist_ids)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }

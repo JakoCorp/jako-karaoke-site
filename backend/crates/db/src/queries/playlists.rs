@@ -317,27 +317,21 @@ pub async fn add_performances(
     if performance_ids.is_empty() {
         return Ok(());
     }
-    let base: i32 = sqlx::query_scalar(
-        "SELECT coalesce(max(sort_order) + 1, 0) \
-         FROM playlist_performances WHERE playlist_id = $1",
+    sqlx::query(
+        "INSERT INTO playlist_performances (playlist_id, performance_id, sort_order) \
+         SELECT $1, t.performance_id, ( \
+             SELECT coalesce(max(sort_order) + 1, 0) \
+             FROM playlist_performances WHERE playlist_id = $1 \
+         ) + t.position::INTEGER - 1 \
+         FROM unnest($2::UUID[]) WITH ORDINALITY AS t (performance_id, position) \
+         ON CONFLICT DO NOTHING",
     )
     .bind(playlist_id)
-    .fetch_one(&mut *conn)
+    .bind(performance_ids)
+    .execute(conn)
     .await
-    .map_err(DbError::from)?;
-    for (pos, &performance_id) in performance_ids.iter().enumerate() {
-        sqlx::query(
-            "INSERT INTO playlist_performances (playlist_id, performance_id, sort_order) \
-             VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
-        )
-        .bind(playlist_id)
-        .bind(performance_id)
-        .bind(base + pos as i32)
-        .execute(&mut *conn)
-        .await
-        .map_err(DbError::from)?;
-    }
-    Ok(())
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Removes multiple performances from a playlist, ignoring any not present.
@@ -349,20 +343,13 @@ pub async fn remove_performances(
     if performance_ids.is_empty() {
         return Ok(());
     }
-    let mut builder = QueryBuilder::new("DELETE FROM playlist_performances WHERE playlist_id = ");
-    builder
-        .push_bind(playlist_id)
-        .push(" AND performance_id IN (");
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(")");
-
-    builder
-        .build()
-        .execute(executor)
-        .await
-        .map(|_| ())
-        .map_err(DbError::from)
+    sqlx::query(
+        "DELETE FROM playlist_performances WHERE playlist_id = $1 AND performance_id = ANY($2)",
+    )
+    .bind(playlist_id)
+    .bind(performance_ids)
+    .execute(executor)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }

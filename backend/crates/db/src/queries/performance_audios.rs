@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -45,23 +45,16 @@ pub async fn primary_lengths_batch(
         return Ok(HashMap::new());
     }
 
-    let mut builder = QueryBuilder::new(
+    sqlx::query_as::<_, (Uuid, i32)>(
         "SELECT pa.performance_id, a.length FROM performance_audios pa \
          JOIN assets a ON a.id = pa.asset_id \
-         WHERE pa.kind = 'primary' AND a.length IS NOT NULL AND pa.performance_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<(Uuid, i32)> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
-    Ok(rows.into_iter().collect())
+         WHERE pa.kind = 'primary' AND a.length IS NOT NULL AND pa.performance_id = ANY($1)",
+    )
+    .bind(performance_ids)
+    .fetch_all(executor)
+    .await
+    .map(|rows| rows.into_iter().collect())
+    .map_err(DbError::from)
 }
 
 /// Returns all audio rows for a given performance, joined with asset fields.
@@ -89,26 +82,20 @@ pub async fn link(
     performance_id: Uuid,
     new: &NewPerformanceAudio,
 ) -> Result<PerformanceAudioRow> {
-    sqlx::query(
-        "INSERT INTO performance_audios (performance_id, asset_id, kind) VALUES ($1, $2, $3)",
+    sqlx::query_as::<_, PerformanceAudioRow>(
+        "WITH pa AS ( \
+             INSERT INTO performance_audios (performance_id, asset_id, kind) VALUES ($1, $2, $3) \
+             RETURNING performance_id, asset_id, kind \
+         ) \
+         SELECT pa.performance_id, pa.asset_id, pa.kind, \
+         a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url, a.hash, \
+         a.length \
+         FROM pa \
+         JOIN assets a ON a.id = pa.asset_id",
     )
     .bind(performance_id)
     .bind(new.asset_id)
     .bind(&new.kind)
-    .execute(&mut *conn)
-    .await
-    .map_err(DbError::from)?;
-
-    sqlx::query_as::<_, PerformanceAudioRow>(
-        "SELECT pa.performance_id, pa.asset_id, pa.kind, \
-         a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url, a.hash, \
-         a.length \
-         FROM performance_audios pa \
-         JOIN assets a ON a.id = pa.asset_id \
-         WHERE pa.performance_id = $1 AND pa.asset_id = $2",
-    )
-    .bind(performance_id)
-    .bind(new.asset_id)
     .fetch_one(conn)
     .await
     .map_err(DbError::from)

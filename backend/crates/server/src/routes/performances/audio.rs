@@ -166,12 +166,15 @@ pub(crate) async fn upload_audio(
     let kind = parse_audio_kind(&fields.kind)?;
     let asset = assets::save_audio(&state, "audio", fields.upload).await?;
 
-    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
+    let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
+    if !queries::performances::lock(&mut tx, id).await? {
+        return Err(ApiError::NotFound);
+    }
     if kind == AudioKind::Primary.as_str() {
-        queries::performance_audios::unset_primary(&mut *conn, id).await?;
+        queries::performance_audios::unset_primary(&mut *tx, id).await?;
     }
     let row = queries::performance_audios::link(
-        &mut conn,
+        &mut tx,
         id,
         &NewPerformanceAudio {
             asset_id: asset.id,
@@ -179,6 +182,7 @@ pub(crate) async fn upload_audio(
         },
     )
     .await?;
+    tx.commit().await.map_err(DbError::Sqlx)?;
 
     Ok((StatusCode::CREATED, Json(convert::audio_info(row))))
 }
@@ -216,9 +220,12 @@ pub(crate) async fn add_audio_link(
 
     let kind = parse_audio_kind(&body.kind)?;
     let length = youtube::video_length(&state, &body.external_url).await;
-    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
+    let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
+    if !queries::performances::lock(&mut tx, id).await? {
+        return Err(ApiError::NotFound);
+    }
     let asset = queries::assets::create_external(
-        &mut conn,
+        &mut tx,
         &NewExternalAsset {
             title: body.title,
             credits: body.credits,
@@ -230,10 +237,10 @@ pub(crate) async fn add_audio_link(
     .await?;
 
     if kind == AudioKind::Primary.as_str() {
-        queries::performance_audios::unset_primary(&mut *conn, id).await?;
+        queries::performance_audios::unset_primary(&mut *tx, id).await?;
     }
     let row = queries::performance_audios::link(
-        &mut conn,
+        &mut tx,
         id,
         &NewPerformanceAudio {
             asset_id: asset.id,
@@ -241,6 +248,7 @@ pub(crate) async fn add_audio_link(
         },
     )
     .await?;
+    tx.commit().await.map_err(DbError::Sqlx)?;
 
     Ok((StatusCode::CREATED, Json(convert::audio_info(row))))
 }
@@ -277,14 +285,18 @@ pub(crate) async fn update_audio_kind(
     }
 
     let kind = parse_audio_kind(&body.kind)?;
-    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
-    if kind == AudioKind::Primary.as_str() {
-        queries::performance_audios::unset_primary(&mut *conn, id).await?;
+    let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
+    if !queries::performances::lock(&mut tx, id).await? {
+        return Err(ApiError::NotFound);
     }
-    let updated = queries::performance_audios::update_kind(&mut *conn, id, asset_id, kind).await?;
+    if kind == AudioKind::Primary.as_str() {
+        queries::performance_audios::unset_primary(&mut *tx, id).await?;
+    }
+    let updated = queries::performance_audios::update_kind(&mut *tx, id, asset_id, kind).await?;
     if !updated {
         return Err(ApiError::NotFound);
     }
+    tx.commit().await.map_err(DbError::Sqlx)?;
 
     let rows = queries::performance_audios::list_for_performance(&state.pool, id).await?;
     let row = rows

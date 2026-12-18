@@ -212,20 +212,43 @@ async fn relations_are_replaced_on_set(pool: PgPool) {
     let only_b = songs::get_original_artists(&pool, song.id).await.unwrap();
     assert_eq!(only_b.len(), 1);
     assert_eq!(only_b[0].name, "artist_b");
+    let batch = songs::get_original_artists_batch(&pool, &[song.id])
+        .await
+        .unwrap();
+    assert_eq!(batch[&song.id].len(), 1);
+    assert_eq!(batch[&song.id][0].id, artist_b.id);
 
-    let tag = tags::get_or_create(
+    let mut tag_ids = Vec::new();
+    for name in ["tag_a", "tag_b"] {
+        let tag = tags::get_or_create(
+            &mut conn,
+            &NewTag {
+                name: name.to_string(),
+            },
+        )
+        .await
+        .unwrap();
+        tag_ids.push(tag.id);
+    }
+    songs::set_tags(
         &mut conn,
-        &NewTag {
-            name: "tag_a".to_string(),
-        },
+        song.id,
+        &[(tag_ids[0], "kind_a"), (tag_ids[1], "kind_b")],
     )
     .await
     .unwrap();
-    songs::set_tags(&mut conn, song.id, &[(tag.id, "kind_a")])
+    let mut song_tags: Vec<(String, String)> = songs::get_tags(&pool, song.id)
         .await
-        .unwrap();
-    let song_tags = songs::get_tags(&pool, song.id).await.unwrap();
-    assert_eq!(song_tags.len(), 1);
-    assert_eq!(song_tags[0].name, "tag_a");
-    assert_eq!(song_tags[0].kind, "kind_a");
+        .unwrap()
+        .into_iter()
+        .map(|tag| (tag.name, tag.kind))
+        .collect();
+    song_tags.sort();
+    assert_eq!(
+        song_tags,
+        vec![
+            ("tag_a".to_string(), "kind_a".to_string()),
+            ("tag_b".to_string(), "kind_b".to_string()),
+        ]
+    );
 }

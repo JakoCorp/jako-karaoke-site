@@ -232,24 +232,17 @@ pub async fn get_images_batch(
         external_url: Option<String>,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, BatchRow>(
         "SELECT aimg.artist_id, aimg.asset_id, aimg.kind, \
          a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url \
          FROM assets a \
          JOIN artist_images aimg ON aimg.asset_id = a.id \
-         WHERE aimg.artist_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for artist_id in artist_ids {
-        separated.push_bind(artist_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<BatchRow> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE aimg.artist_id = ANY($1)",
+    )
+    .bind(artist_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_artist: HashMap<Uuid, Vec<ArtistImageRow>> = HashMap::new();
     for row in rows {
@@ -335,16 +328,18 @@ pub async fn set_images(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &(asset_id, kind) in images {
-        sqlx::query("INSERT INTO artist_images (artist_id, asset_id, kind) VALUES ($1, $2, $3)")
-            .bind(artist_id)
-            .bind(asset_id)
-            .bind(kind)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    let (asset_ids, kinds): (Vec<Uuid>, Vec<&str>) = images.iter().copied().unzip();
+    sqlx::query(
+        "INSERT INTO artist_images (artist_id, asset_id, kind) \
+         SELECT $1, t.asset_id, t.kind FROM unnest($2::UUID[], $3::TEXT[]) AS t (asset_id, kind)",
+    )
+    .bind(artist_id)
+    .bind(asset_ids)
+    .bind(kinds)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Returns all external links for an artist.

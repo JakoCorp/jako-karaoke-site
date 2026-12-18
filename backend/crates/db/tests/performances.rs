@@ -378,3 +378,75 @@ async fn years_lists_each_year_once_newest_first(pool: PgPool) {
 
     assert_eq!(years, vec![2026, 2025]);
 }
+
+#[sqlx::test(migrator = "db::MIGRATOR")]
+async fn relations_are_replaced_on_set(pool: PgPool) {
+    let performance = create_performance(&pool, date(1), None, None)
+        .await
+        .unwrap();
+    let artist_a = create_artist(&pool, "artist_a").await;
+    let artist_b = create_artist(&pool, "artist_b").await;
+    let tag_a = create_tag(&pool, "tag_a").await;
+    let tag_b = create_tag(&pool, "tag_b").await;
+    let mut conn = pool.acquire().await.unwrap();
+    let song = songs::create(
+        &mut conn,
+        &NewSong {
+            title: "song_a".to_string(),
+            created_by: None,
+            lyrics_id: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    performances::set_singers(&mut conn, performance.id, &[artist_a.id, artist_b.id])
+        .await
+        .unwrap();
+    performances::set_singers(&mut conn, performance.id, &[artist_b.id])
+        .await
+        .unwrap();
+    let singers = performances::get_singers_batch(&pool, &[performance.id])
+        .await
+        .unwrap();
+    let singer_ids: Vec<_> = singers[&performance.id]
+        .iter()
+        .map(|artist| artist.id)
+        .collect();
+    assert_eq!(singer_ids, vec![artist_b.id]);
+
+    performances::set_songs(&mut conn, performance.id, &[song.id])
+        .await
+        .unwrap();
+    let songs_by_performance = performances::get_songs_batch(&pool, &[performance.id])
+        .await
+        .unwrap();
+    assert_eq!(
+        songs_by_performance[&performance.id],
+        vec![(song.id, "song_a".to_string())]
+    );
+    performances::set_songs(&mut conn, performance.id, &[])
+        .await
+        .unwrap();
+    assert!(
+        performances::get_songs_batch(&pool, &[performance.id])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    performances::set_tags(
+        &mut conn,
+        performance.id,
+        &[(tag_a.id, "kind_a"), (tag_b.id, "kind_b")],
+    )
+    .await
+    .unwrap();
+    performances::set_tags(&mut conn, performance.id, &[(tag_b.id, "kind_c")])
+        .await
+        .unwrap();
+    let performance_tags = performances::get_tags(&pool, performance.id).await.unwrap();
+    assert_eq!(performance_tags.len(), 1);
+    assert_eq!(performance_tags[0].id, tag_b.id);
+    assert_eq!(performance_tags[0].kind, "kind_c");
+}

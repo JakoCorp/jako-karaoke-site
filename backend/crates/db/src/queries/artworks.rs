@@ -263,15 +263,13 @@ pub async fn set_artists(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO artwork_artists (artwork_id, artist_id) VALUES ($1, $2)")
-            .bind(artwork_id)
-            .bind(artist_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query("INSERT INTO artwork_artists (artwork_id, artist_id) SELECT $1, unnest($2::UUID[])")
+        .bind(artwork_id)
+        .bind(artist_ids)
+        .execute(conn)
+        .await
+        .map(|_| ())
+        .map_err(DbError::from)
 }
 
 /// Replaces the full set of tags for an artwork. Each entry is a tag ID and its kind.
@@ -287,14 +285,16 @@ pub async fn set_tags(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &(tag_id, kind) in tags {
-        sqlx::query("INSERT INTO artwork_tags (artwork_id, tag_id, kind) VALUES ($1, $2, $3)")
-            .bind(artwork_id)
-            .bind(tag_id)
-            .bind(kind)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    let (tag_ids, kinds): (Vec<Uuid>, Vec<&str>) = tags.iter().copied().unzip();
+    sqlx::query(
+        "INSERT INTO artwork_tags (artwork_id, tag_id, kind) \
+         SELECT $1, t.tag_id, t.kind FROM unnest($2::UUID[], $3::TEXT[]) AS t (tag_id, kind)",
+    )
+    .bind(artwork_id)
+    .bind(tag_ids)
+    .bind(kinds)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }

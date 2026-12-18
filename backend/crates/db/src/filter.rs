@@ -207,18 +207,20 @@ fn push_clause(
     entity_column: &str,
     clause: &Clause,
 ) {
-    builder.push(entity_column);
-    builder.push(if clause.exclude { " NOT IN (" } else { " IN (" });
-    builder.push("SELECT p.entity_id FROM (");
+    builder.push(if clause.exclude {
+        "NOT EXISTS (SELECT 1 FROM ("
+    } else {
+        "EXISTS (SELECT 1 FROM ("
+    });
     if !push_pairs(builder, subject, clause.target) {
         builder.push("SELECT NULL::UUID AS entity_id, NULL::UUID AS value_id");
     }
-    builder.push(") p WHERE p.value_id IN (");
-    let mut separated = builder.separated(", ");
-    for id in &clause.ids {
-        separated.push_bind(*id);
-    }
-    builder.push("))");
+    builder
+        .push(") p WHERE p.entity_id = ")
+        .push(entity_column)
+        .push(" AND p.value_id = ANY(")
+        .push_bind(clause.ids.clone())
+        .push("))");
 }
 
 /// Appends a condition for every clause against `entity_column`. Clauses without ids are skipped.
@@ -301,12 +303,10 @@ pub async fn selected_values(
                 " JOIN (SELECT q.value_id, count(DISTINCT q.entity_id) AS selected_count FROM (",
             );
             push_pairs(builder, subject, target);
-            builder.push(") q WHERE q.entity_id IN (");
-            let mut separated = builder.separated(", ");
-            for id in entity_ids {
-                separated.push_bind(*id);
-            }
-            builder.push(") GROUP BY q.value_id) s ON s.value_id = v.id");
+            builder
+                .push(") q WHERE q.entity_id = ANY(")
+                .push_bind(entity_ids.to_vec())
+                .push(") GROUP BY q.value_id) s ON s.value_id = v.id");
         },
     );
     let Some(mut builder) = selected else {

@@ -71,6 +71,15 @@ async fn add_performances(pool: &PgPool, playlist_id: Uuid, performance_ids: &[U
         .unwrap();
 }
 
+async fn performance_ids_in(pool: &PgPool, playlist_id: Uuid) -> Vec<Uuid> {
+    playlists::get_performances_in_playlist(pool, playlist_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.performance.id)
+        .collect()
+}
+
 async fn search_ids(pool: &PgPool, sort: SortKey, direction: SortDirection) -> Vec<Uuid> {
     playlists::search(pool, PlaylistFilter::default(), sort, direction, 10, 0)
         .await
@@ -182,23 +191,30 @@ async fn search_sorts_by_every_key_in_both_directions(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn remove_performances_ignores_missing_entries(pool: PgPool) {
+async fn add_and_remove_performances(pool: PgPool) {
     let playlist = create_playlist(&pool, "playlist_a", "user", true, None).await;
     let performance_a = create_performance(&pool).await;
     let performance_b = create_performance(&pool).await;
+    let performance_c = create_performance(&pool).await;
+    let performance_d = create_performance(&pool).await;
 
-    let mut conn = pool.acquire().await.unwrap();
-    playlists::add_performances(&mut conn, playlist.id, &[performance_a, performance_b])
-        .await
-        .unwrap();
+    add_performances(&pool, playlist.id, &[performance_a, performance_b]).await;
+    add_performances(
+        &pool,
+        playlist.id,
+        &[performance_d, performance_a, performance_c],
+    )
+    .await;
+    assert_eq!(
+        performance_ids_in(&pool, playlist.id).await,
+        vec![performance_a, performance_b, performance_d, performance_c]
+    );
 
     playlists::remove_performances(&pool, playlist.id, &[performance_a, Uuid::new_v4()])
         .await
         .unwrap();
-
-    let remaining = playlists::get_performances_in_playlist(&pool, playlist.id)
-        .await
-        .unwrap();
-    let ids: Vec<_> = remaining.iter().map(|row| row.performance.id).collect();
-    assert_eq!(ids, vec![performance_b]);
+    assert_eq!(
+        performance_ids_in(&pool, playlist.id).await,
+        vec![performance_b, performance_d, performance_c]
+    );
 }

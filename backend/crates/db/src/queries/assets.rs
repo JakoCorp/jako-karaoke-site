@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -44,22 +44,15 @@ pub async fn get_by_ids(
         return Ok(HashMap::new());
     }
 
-    let mut builder = QueryBuilder::new(concat!(
+    let assets = sqlx::query_as::<_, Asset>(concat!(
         "SELECT ",
         asset_columns!(),
-        " FROM assets WHERE id IN ("
-    ));
-    let mut separated = builder.separated(", ");
-    for id in ids {
-        separated.push_bind(id);
-    }
-    builder.push(")");
-
-    let assets: Vec<Asset> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+        " FROM assets WHERE id = ANY($1)"
+    ))
+    .bind(ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
     Ok(assets.into_iter().map(|asset| (asset.id, asset)).collect())
 }
 

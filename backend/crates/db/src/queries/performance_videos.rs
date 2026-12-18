@@ -32,25 +32,19 @@ pub async fn link(
     performance_id: Uuid,
     new: &NewPerformanceVideo,
 ) -> Result<PerformanceVideoRow> {
-    sqlx::query(
-        "INSERT INTO performance_videos (performance_id, asset_id, kind) VALUES ($1, $2, $3)",
+    sqlx::query_as::<_, PerformanceVideoRow>(
+        "WITH pv AS ( \
+             INSERT INTO performance_videos (performance_id, asset_id, kind) VALUES ($1, $2, $3) \
+             RETURNING performance_id, asset_id, kind \
+         ) \
+         SELECT pv.performance_id, pv.asset_id, pv.kind, \
+         a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url, a.hash \
+         FROM pv \
+         JOIN assets a ON a.id = pv.asset_id",
     )
     .bind(performance_id)
     .bind(new.asset_id)
     .bind(&new.kind)
-    .execute(&mut *conn)
-    .await
-    .map_err(DbError::from)?;
-
-    sqlx::query_as::<_, PerformanceVideoRow>(
-        "SELECT pv.performance_id, pv.asset_id, pv.kind, \
-         a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url, a.hash \
-         FROM performance_videos pv \
-         JOIN assets a ON a.id = pv.asset_id \
-         WHERE pv.performance_id = $1 AND pv.asset_id = $2",
-    )
-    .bind(performance_id)
-    .bind(new.asset_id)
     .fetch_one(conn)
     .await
     .map_err(DbError::from)

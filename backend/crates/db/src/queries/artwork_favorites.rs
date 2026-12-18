@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, Postgres, QueryBuilder};
+use sqlx::{Executor, Postgres};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -71,21 +71,15 @@ pub async fn counts_batch(
         return Ok(HashMap::new());
     }
 
-    let mut builder = QueryBuilder::new(
-        "SELECT artwork_id, count(*) FROM artwork_favorites WHERE artwork_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for artwork_id in artwork_ids {
-        separated.push_bind(artwork_id);
-    }
-    builder.push(") GROUP BY artwork_id");
-
-    builder
-        .build_query_as::<(Uuid, i64)>()
-        .fetch_all(executor)
-        .await
-        .map(|rows| rows.into_iter().collect())
-        .map_err(DbError::from)
+    sqlx::query_as::<_, (Uuid, i64)>(
+        "SELECT artwork_id, count(*) FROM artwork_favorites \
+         WHERE artwork_id = ANY($1) GROUP BY artwork_id",
+    )
+    .bind(artwork_ids)
+    .fetch_all(executor)
+    .await
+    .map(|rows| rows.into_iter().collect())
+    .map_err(DbError::from)
 }
 
 /// Returns the number of users who marked an artwork as a favorite.

@@ -46,6 +46,16 @@ pub async fn get_by_id(
     .map_err(DbError::from)
 }
 
+/// Locks a performance row until the transaction ends. Returns `false` if the ID does not exist.
+pub async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<bool> {
+    sqlx::query("SELECT 1 FROM performances WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(conn)
+        .await
+        .map(|row| row.is_some())
+        .map_err(DbError::from)
+}
+
 /// Filters applied by [`search`] and [`search_count`]. Every set field must match.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PerformanceFilter<'a> {
@@ -222,23 +232,16 @@ pub async fn get_songs_batch(
         title: String,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, Row>(
         "SELECT ps.performance_id, s.id, s.title \
          FROM songs s \
          JOIN performance_songs ps ON ps.song_id = s.id \
-         WHERE ps.performance_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<Row> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE ps.performance_id = ANY($1)",
+    )
+    .bind(performance_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_performance: HashMap<Uuid, Vec<(Uuid, String)>> = HashMap::new();
     for row in rows {
@@ -372,15 +375,15 @@ pub async fn set_songs(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &song_id in song_ids {
-        sqlx::query("INSERT INTO performance_songs (performance_id, song_id) VALUES ($1, $2)")
-            .bind(performance_id)
-            .bind(song_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query(
+        "INSERT INTO performance_songs (performance_id, song_id) SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(performance_id)
+    .bind(song_ids)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Returns the singers for a performance via the `performance_singers` join table.
@@ -419,23 +422,16 @@ pub async fn get_singers_batch(
         description: Option<String>,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, Row>(
         "SELECT ps.performance_id, a.id, a.name, a.description \
          FROM artists a \
          JOIN performance_singers ps ON ps.artist_id = a.id \
-         WHERE ps.performance_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<Row> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE ps.performance_id = ANY($1)",
+    )
+    .bind(performance_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_performance: HashMap<Uuid, Vec<Artist>> = HashMap::new();
     for row in rows {
@@ -482,18 +478,18 @@ pub async fn set_tags(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &(tag_id, kind) in tags {
-        sqlx::query(
-            "INSERT INTO performance_tags (performance_id, tag_id, kind) VALUES ($1, $2, $3)",
-        )
-        .bind(performance_id)
-        .bind(tag_id)
-        .bind(kind)
-        .execute(&mut *conn)
-        .await
-        .map_err(DbError::from)?;
-    }
-    Ok(())
+    let (tag_ids, kinds): (Vec<Uuid>, Vec<&str>) = tags.iter().copied().unzip();
+    sqlx::query(
+        "INSERT INTO performance_tags (performance_id, tag_id, kind) \
+         SELECT $1, t.tag_id, t.kind FROM unnest($2::UUID[], $3::TEXT[]) AS t (tag_id, kind)",
+    )
+    .bind(performance_id)
+    .bind(tag_ids)
+    .bind(kinds)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Replaces the full set of singers for a performance.
@@ -509,13 +505,13 @@ pub async fn set_singers(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO performance_singers (performance_id, artist_id) VALUES ($1, $2)")
-            .bind(performance_id)
-            .bind(artist_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query(
+        "INSERT INTO performance_singers (performance_id, artist_id) SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(performance_id)
+    .bind(artist_ids)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }

@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -136,22 +136,15 @@ pub async fn counts_batch(
         return Ok(HashMap::new());
     }
 
-    let mut builder = QueryBuilder::new(
+    sqlx::query_as::<_, (Uuid, i64)>(
         "SELECT performance_id, count(*) FROM performance_plays \
-         WHERE counted_at IS NOT NULL AND performance_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(") GROUP BY performance_id");
-
-    builder
-        .build_query_as::<(Uuid, i64)>()
-        .fetch_all(executor)
-        .await
-        .map(|rows| rows.into_iter().collect())
-        .map_err(DbError::from)
+         WHERE counted_at IS NOT NULL AND performance_id = ANY($1) GROUP BY performance_id",
+    )
+    .bind(performance_ids)
+    .fetch_all(executor)
+    .await
+    .map(|rows| rows.into_iter().collect())
+    .map_err(DbError::from)
 }
 
 /// Returns a page of the users who have counted plays on a performance, most plays first.

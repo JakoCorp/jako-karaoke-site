@@ -257,23 +257,16 @@ pub async fn get_original_artists_batch(
         description: Option<String>,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, Row>(
         "SELECT soa.song_id, a.id, a.name, a.description \
          FROM artists a \
          JOIN song_original_artists soa ON soa.artist_id = a.id \
-         WHERE soa.song_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for song_id in song_ids {
-        separated.push_bind(song_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<Row> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE soa.song_id = ANY($1)",
+    )
+    .bind(song_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_song: HashMap<Uuid, Vec<Artist>> = HashMap::new();
     for row in rows {
@@ -300,15 +293,15 @@ pub async fn set_original_artists(
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO song_original_artists (song_id, artist_id) VALUES ($1, $2)")
-            .bind(song_id)
-            .bind(artist_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query(
+        "INSERT INTO song_original_artists (song_id, artist_id) SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(song_id)
+    .bind(artist_ids)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Returns the tags for a song with their kind from the `song_tags` join table.
@@ -337,16 +330,18 @@ pub async fn set_tags(conn: &mut PgConnection, song_id: Uuid, tags: &[(Uuid, &st
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &(tag_id, kind) in tags {
-        sqlx::query("INSERT INTO song_tags (song_id, tag_id, kind) VALUES ($1, $2, $3)")
-            .bind(song_id)
-            .bind(tag_id)
-            .bind(kind)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    let (tag_ids, kinds): (Vec<Uuid>, Vec<&str>) = tags.iter().copied().unzip();
+    sqlx::query(
+        "INSERT INTO song_tags (song_id, tag_id, kind) \
+         SELECT $1, t.tag_id, t.kind FROM unnest($2::UUID[], $3::TEXT[]) AS t (tag_id, kind)",
+    )
+    .bind(song_id)
+    .bind(tag_ids)
+    .bind(kinds)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Returns the images for a song joined with asset fields.
@@ -391,24 +386,17 @@ pub async fn get_images_batch(
         external_url: Option<String>,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, BatchRow>(
         "SELECT si.song_id, si.asset_id, si.kind, \
          a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url \
          FROM assets a \
          JOIN song_images si ON si.asset_id = a.id \
-         WHERE si.song_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for song_id in song_ids {
-        separated.push_bind(song_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<BatchRow> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE si.song_id = ANY($1)",
+    )
+    .bind(song_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_song: HashMap<Uuid, Vec<SongImageRow>> = HashMap::new();
     for row in rows {
