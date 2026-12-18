@@ -2,7 +2,7 @@ use chrono::Duration;
 use db::error::DbError;
 use db::models::user::{NewUser, User};
 use db::queries::users;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 fn new_user(username: &str) -> NewUser {
@@ -13,13 +13,13 @@ fn new_user(username: &str) -> NewUser {
     }
 }
 
-async fn create_user(pool: &MySqlPool, username: &str) -> User {
+async fn create_user(pool: &PgPool, username: &str) -> User {
     let mut conn = pool.acquire().await.unwrap();
     users::create(&mut conn, &new_user(username)).await.unwrap()
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn create_get_and_delete(pool: MySqlPool) {
+async fn create_get_and_delete(pool: PgPool) {
     let created = create_user(&pool, "user_a").await;
 
     let fetched = users::get_by_id(&pool, created.id).await.unwrap().unwrap();
@@ -36,7 +36,7 @@ async fn create_get_and_delete(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn rename_rejects_taken_names_and_records_change_time(pool: MySqlPool) {
+async fn rename_rejects_taken_names_and_records_change_time(pool: PgPool) {
     let user = create_user(&pool, "user_a").await;
     create_user(&pool, "user_b").await;
     assert!(user.username_changed_at.is_none());
@@ -56,14 +56,14 @@ async fn rename_rejects_taken_names_and_records_change_time(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn suspend_keeps_first_time_and_unsuspend_clears_it(pool: MySqlPool) {
+async fn suspend_keeps_first_time_and_unsuspend_clears_it(pool: PgPool) {
     let user = create_user(&pool, "user_a").await;
     assert!(user.suspended_at.is_none());
     let mut conn = pool.acquire().await.unwrap();
 
     let suspended = users::suspend(&mut conn, user.id).await.unwrap();
     let first_suspended_at = suspended.suspended_at.unwrap() - Duration::days(1);
-    sqlx::query("UPDATE users SET suspended_at = ? WHERE id = ?")
+    sqlx::query("UPDATE users SET suspended_at = $1 WHERE id = $2")
         .bind(first_suspended_at)
         .bind(user.id)
         .execute(&pool)
@@ -83,7 +83,7 @@ async fn suspend_keeps_first_time_and_unsuspend_clears_it(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_matches_text_and_id(pool: MySqlPool) {
+async fn search_matches_text_and_id(pool: PgPool) {
     let alpha = create_user(&pool, "user_alpha").await;
     create_user(&pool, "user_beta").await;
     create_user(&pool, "user_gamma").await;

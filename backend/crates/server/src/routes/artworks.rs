@@ -25,7 +25,7 @@ use api_types::{
     tags::ArtworkTagKind,
 };
 use db::{
-    MySqlPool,
+    PgPool,
     error::DbError,
     filter::{self, Subject},
     models::{Artwork, UpdateArtwork},
@@ -165,7 +165,7 @@ fn tag_pairs(assignments: &[ArtworkTagAssignment]) -> Vec<(Uuid, &str)> {
 
 /// Hydrates a list of artworks with their thumbnails for list responses.
 async fn build_artwork_summaries(
-    pool: &MySqlPool,
+    pool: &PgPool,
     artworks: Vec<Artwork>,
 ) -> Result<Vec<ArtworkSummary>, ApiError> {
     let thumbnail_ids: Vec<Uuid> = artworks
@@ -189,7 +189,7 @@ async fn build_artwork_summaries(
 /// Loads the illustrators and tags of the artworks with `artwork_ids` by field, at most `limit`
 /// per field.
 async fn tag_groups(
-    pool: &MySqlPool,
+    pool: &PgPool,
     artwork_ids: &[Uuid],
     limit: u32,
 ) -> Result<Vec<ArtworkTagGroup>, DbError> {
@@ -208,7 +208,7 @@ async fn tag_groups(
                     .map(|value| ArtworkTagCount {
                         id: value.id,
                         name: value.name,
-                        count: value.total_count as u64,
+                        count: value.total_count,
                     })
                     .collect(),
             });
@@ -220,7 +220,7 @@ async fn tag_groups(
 /// Loads a page of artworks with their tags for the list endpoints. `favorited_by` limits it to
 /// the favorites of one user.
 pub(crate) async fn list_page(
-    pool: &MySqlPool,
+    pool: &PgPool,
     params: &ArtworkListParams,
     favorited_by: Option<Uuid>,
 ) -> Result<ArtworkListResponse, ApiError> {
@@ -256,7 +256,7 @@ pub(crate) async fn list_page(
 }
 
 /// Loads all related entities for an artwork row into a full [`ArtworkResponse`].
-async fn hydrate(pool: &MySqlPool, artwork: Artwork) -> Result<ArtworkResponse, ApiError> {
+async fn hydrate(pool: &PgPool, artwork: Artwork) -> Result<ArtworkResponse, ApiError> {
     let asset_ids: Vec<Uuid> = [
         Some(artwork.asset_id),
         artwork.sample_asset_id,

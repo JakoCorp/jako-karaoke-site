@@ -4,7 +4,7 @@
 //! illustrators or tags). The same relation definitions drive both the `WHERE` conditions and
 //! the list of values that can be picked, so every offered value matches at least one entity.
 
-use sqlx::{Executor, MySql, QueryBuilder};
+use sqlx::{Executor, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -80,7 +80,11 @@ pub struct SelectedValue {
 
 /// Appends `SELECT entity_id, value_id FROM ...` for the relation. Returns `false` and appends
 /// nothing when the relation does not exist for `subject`.
-fn push_pairs(builder: &mut QueryBuilder<MySql>, subject: Subject, target: FilterTarget) -> bool {
+fn push_pairs(
+    builder: &mut QueryBuilder<Postgres>,
+    subject: Subject,
+    target: FilterTarget,
+) -> bool {
     match (subject, target) {
         (Subject::Performance, FilterTarget::Singer) => {
             builder.push(
@@ -163,7 +167,7 @@ fn push_pairs(builder: &mut QueryBuilder<MySql>, subject: Subject, target: Filte
     true
 }
 
-fn push_performance_song_tags(builder: &mut QueryBuilder<MySql>, kind: &'static str) {
+fn push_performance_song_tags(builder: &mut QueryBuilder<Postgres>, kind: &'static str) {
     builder
         .push(
             "SELECT ps.performance_id AS entity_id, st.tag_id AS value_id \
@@ -173,7 +177,7 @@ fn push_performance_song_tags(builder: &mut QueryBuilder<MySql>, kind: &'static 
         .push_bind(kind);
 }
 
-fn push_performance_tags(builder: &mut QueryBuilder<MySql>, kind: &'static str) {
+fn push_performance_tags(builder: &mut QueryBuilder<Postgres>, kind: &'static str) {
     builder
         .push(
             "SELECT performance_id AS entity_id, tag_id AS value_id \
@@ -198,7 +202,7 @@ fn value_source(target: FilterTarget) -> (&'static str, &'static str) {
 /// A relation that does not exist for `subject` never matches, so its exclusion matches
 /// everything.
 fn push_clause(
-    builder: &mut QueryBuilder<MySql>,
+    builder: &mut QueryBuilder<Postgres>,
     subject: Subject,
     entity_column: &str,
     clause: &Clause,
@@ -207,7 +211,7 @@ fn push_clause(
     builder.push(if clause.exclude { " NOT IN (" } else { " IN (" });
     builder.push("SELECT p.entity_id FROM (");
     if !push_pairs(builder, subject, clause.target) {
-        builder.push("SELECT NULL AS entity_id, NULL AS value_id");
+        builder.push("SELECT NULL::UUID AS entity_id, NULL::UUID AS value_id");
     }
     builder.push(") p WHERE p.value_id IN (");
     let mut separated = builder.separated(", ");
@@ -236,12 +240,12 @@ fn grouped_values(
     subject: Subject,
     target: FilterTarget,
     extra_columns: &str,
-    push_joins: impl FnOnce(&mut QueryBuilder<MySql>),
-) -> Option<QueryBuilder<MySql>> {
+    push_joins: impl FnOnce(&mut QueryBuilder<Postgres>),
+) -> Option<QueryBuilder<Postgres>> {
     let (table, name_column) = value_source(target);
     let mut builder = QueryBuilder::new(format!(
         "SELECT v.id AS id, v.{name_column} AS name, \
-         COUNT(DISTINCT p.entity_id) AS total_count{extra_columns} FROM ("
+         count(DISTINCT p.entity_id) AS total_count{extra_columns} FROM ("
     ));
     if !push_pairs(&mut builder, subject, target) {
         return None;
@@ -257,7 +261,7 @@ fn grouped_values(
 /// Values are ordered by how many entities use them, then by name. Returns an empty list when
 /// the relation does not exist for `subject`.
 pub async fn catalog_values(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     subject: Subject,
     target: FilterTarget,
 ) -> Result<Vec<CatalogValue>, DbError> {
@@ -279,7 +283,7 @@ pub async fn catalog_values(
 /// cut off after `limit`. Returns an empty list when `entity_ids` is empty or the relation does
 /// not exist for `subject`.
 pub async fn selected_values(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     subject: Subject,
     target: FilterTarget,
     entity_ids: &[Uuid],
@@ -291,10 +295,10 @@ pub async fn selected_values(
     let selected = grouped_values(
         subject,
         target,
-        ", MAX(s.selected_count) AS selected_count",
+        ", max(s.selected_count) AS selected_count",
         |builder| {
             builder.push(
-                " JOIN (SELECT q.value_id, COUNT(DISTINCT q.entity_id) AS selected_count FROM (",
+                " JOIN (SELECT q.value_id, count(DISTINCT q.entity_id) AS selected_count FROM (",
             );
             push_pairs(builder, subject, target);
             builder.push(") q WHERE q.entity_id IN (");
@@ -310,7 +314,7 @@ pub async fn selected_values(
     };
     builder
         .push(" ORDER BY selected_count DESC, total_count DESC, name LIMIT ")
-        .push_bind(limit);
+        .push_bind(i64::from(limit));
 
     builder
         .build_query_as::<SelectedValue>()

@@ -1,6 +1,6 @@
 //! Query functions for the `user_suspensions` table.
 
-use sqlx::{Executor, MySql, MySqlConnection};
+use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -12,14 +12,14 @@ type Result<T> = std::result::Result<T, DbError>;
 ///
 /// Does nothing if the user is not suspended.
 pub async fn create(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     user_id: Uuid,
     suspended_by: Uuid,
     reason: &str,
 ) -> Result<()> {
     sqlx::query(
         "INSERT INTO user_suspensions (user_id, suspended_by, reason, suspended_at) \
-         SELECT id, ?, ?, suspended_at FROM users WHERE id = ? AND suspended_at IS NOT NULL",
+         SELECT id, $1, $2, suspended_at FROM users WHERE id = $3 AND suspended_at IS NOT NULL",
     )
     .bind(suspended_by)
     .bind(reason)
@@ -31,10 +31,10 @@ pub async fn create(
 }
 
 /// Marks the open suspension of a user as lifted. No ops if there is none.
-pub async fn lift(conn: &mut MySqlConnection, user_id: Uuid, lifted_by: Uuid) -> Result<()> {
+pub async fn lift(conn: &mut PgConnection, user_id: Uuid, lifted_by: Uuid) -> Result<()> {
     sqlx::query(
-        "UPDATE user_suspensions SET lifted_by = ?, lifted_at = UTC_TIMESTAMP() \
-         WHERE user_id = ? AND lifted_at IS NULL",
+        "UPDATE user_suspensions SET lifted_by = $1, lifted_at = now() \
+         WHERE user_id = $2 AND lifted_at IS NULL",
     )
     .bind(lifted_by)
     .bind(user_id)
@@ -46,7 +46,7 @@ pub async fn lift(conn: &mut MySqlConnection, user_id: Uuid, lifted_by: Uuid) ->
 
 /// Returns the suspensions of a user, newest first.
 pub async fn list_for_user(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     user_id: Uuid,
 ) -> Result<Vec<UserSuspensionRow>> {
     sqlx::query_as::<_, UserSuspensionRow>(
@@ -56,7 +56,7 @@ pub async fn list_for_user(
          FROM user_suspensions s \
          LEFT JOIN users suspender ON suspender.id = s.suspended_by \
          LEFT JOIN users lifter ON lifter.id = s.lifted_by \
-         WHERE s.user_id = ? \
+         WHERE s.user_id = $1 \
          ORDER BY s.suspended_at DESC, s.id DESC",
     )
     .bind(user_id)

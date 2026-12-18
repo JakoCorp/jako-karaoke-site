@@ -224,11 +224,11 @@ async fn insert(state: &AppState, pending: PendingArtwork) -> Result<Artwork, Ap
                 width: pending
                     .renditions
                     .as_ref()
-                    .map(|renditions| renditions.info.width),
+                    .and_then(|renditions| i32::try_from(renditions.info.width).ok()),
                 height: pending
                     .renditions
                     .as_ref()
-                    .map(|renditions| renditions.info.height),
+                    .and_then(|renditions| i32::try_from(renditions.info.height).ok()),
             },
         )
         .await?;

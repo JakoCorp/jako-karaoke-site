@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, MySql, MySqlConnection, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -19,13 +19,13 @@ pub(crate) const PRIMARY_LENGTH_EXPR: &str = "(SELECT a.length FROM performance_
 
 /// Returns the length in seconds of a performance's primary audio, if it has one with a known length.
 pub async fn primary_length(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
-) -> Result<Option<u32>> {
-    sqlx::query_scalar::<_, Option<u32>>(
+) -> Result<Option<i32>> {
+    sqlx::query_scalar::<_, Option<i32>>(
         "SELECT a.length FROM performance_audios pa \
          JOIN assets a ON a.id = pa.asset_id \
-         WHERE pa.performance_id = ? AND pa.kind = 'primary'",
+         WHERE pa.performance_id = $1 AND pa.kind = 'primary'",
     )
     .bind(performance_id)
     .fetch_optional(executor)
@@ -38,9 +38,9 @@ pub async fn primary_length(
 ///
 /// Performances without a primary audio of known length are absent from the returned map.
 pub async fn primary_lengths_batch(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_ids: &[Uuid],
-) -> Result<HashMap<Uuid, u32>> {
+) -> Result<HashMap<Uuid, i32>> {
     if performance_ids.is_empty() {
         return Ok(HashMap::new());
     }
@@ -56,7 +56,7 @@ pub async fn primary_lengths_batch(
     }
     builder.push(")");
 
-    let rows: Vec<(Uuid, u32)> = builder
+    let rows: Vec<(Uuid, i32)> = builder
         .build_query_as()
         .fetch_all(executor)
         .await
@@ -66,7 +66,7 @@ pub async fn primary_lengths_batch(
 
 /// Returns all audio rows for a given performance, joined with asset fields.
 pub async fn list_for_performance(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
 ) -> Result<Vec<PerformanceAudioRow>> {
     sqlx::query_as::<_, PerformanceAudioRow>(
@@ -75,7 +75,7 @@ pub async fn list_for_performance(
          a.length \
          FROM performance_audios pa \
          JOIN assets a ON a.id = pa.asset_id \
-         WHERE pa.performance_id = ?",
+         WHERE pa.performance_id = $1",
     )
     .bind(performance_id)
     .fetch_all(executor)
@@ -85,17 +85,19 @@ pub async fn list_for_performance(
 
 /// Inserts a join row linking an asset to a performance as audio and returns the joined row.
 pub async fn link(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     performance_id: Uuid,
     new: &NewPerformanceAudio,
 ) -> Result<PerformanceAudioRow> {
-    sqlx::query("INSERT INTO performance_audios (performance_id, asset_id, kind) VALUES (?, ?, ?)")
-        .bind(performance_id)
-        .bind(new.asset_id)
-        .bind(&new.kind)
-        .execute(&mut *conn)
-        .await
-        .map_err(DbError::from)?;
+    sqlx::query(
+        "INSERT INTO performance_audios (performance_id, asset_id, kind) VALUES ($1, $2, $3)",
+    )
+    .bind(performance_id)
+    .bind(new.asset_id)
+    .bind(&new.kind)
+    .execute(&mut *conn)
+    .await
+    .map_err(DbError::from)?;
 
     sqlx::query_as::<_, PerformanceAudioRow>(
         "SELECT pa.performance_id, pa.asset_id, pa.kind, \
@@ -103,7 +105,7 @@ pub async fn link(
          a.length \
          FROM performance_audios pa \
          JOIN assets a ON a.id = pa.asset_id \
-         WHERE pa.performance_id = ? AND pa.asset_id = ?",
+         WHERE pa.performance_id = $1 AND pa.asset_id = $2",
     )
     .bind(performance_id)
     .bind(new.asset_id)
@@ -114,12 +116,12 @@ pub async fn link(
 
 /// Demotes any existing `"primary"` audio for the given performance to `"misc"`.
 pub async fn unset_primary(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
 ) -> Result<()> {
     sqlx::query(
         "UPDATE performance_audios SET kind = 'misc' \
-         WHERE performance_id = ? AND kind = 'primary'",
+         WHERE performance_id = $1 AND kind = 'primary'",
     )
     .bind(performance_id)
     .execute(executor)
@@ -130,14 +132,14 @@ pub async fn unset_primary(
 
 /// Updates the kind of an audio join row. Returns `true` if a row was updated.
 pub async fn update_kind(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
     asset_id: Uuid,
     kind: &str,
 ) -> Result<bool> {
     sqlx::query(
-        "UPDATE performance_audios SET kind = ? \
-         WHERE performance_id = ? AND asset_id = ?",
+        "UPDATE performance_audios SET kind = $1 \
+         WHERE performance_id = $2 AND asset_id = $3",
     )
     .bind(kind)
     .bind(performance_id)
@@ -152,11 +154,11 @@ pub async fn update_kind(
 ///
 /// Returns `true` if a row was deleted.
 pub async fn unlink(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
     asset_id: Uuid,
 ) -> Result<bool> {
-    sqlx::query("DELETE FROM performance_audios WHERE performance_id = ? AND asset_id = ?")
+    sqlx::query("DELETE FROM performance_audios WHERE performance_id = $1 AND asset_id = $2")
         .bind(performance_id)
         .bind(asset_id)
         .execute(executor)

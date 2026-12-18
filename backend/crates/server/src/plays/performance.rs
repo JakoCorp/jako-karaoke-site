@@ -10,34 +10,34 @@ const SCALED_SHARE_PERCENT: f64 = 20.0;
 const SHARE_GROWTH_MINUTES: f64 = 10.0;
 
 /// Fewest seconds of listening that can ever count as a play.
-const MIN_REQUIRED_SECONDS: u32 = 1;
+const MIN_REQUIRED_SECONDS: i32 = 1;
 
 /// Duration assumed for performances without a usable one.
-const FALLBACK_DURATION_SECONDS: u32 = 180;
+const FALLBACK_DURATION_SECONDS: i32 = 180;
 
 /// Returns the share of a performance, in percent, that must be listened to.
 ///
 /// It grows from [`BASE_SHARE_PERCENT`] towards the base plus [`SCALED_SHARE_PERCENT`]
 /// as the duration increases, so longer performances require a larger share.
-fn required_share_percent(duration_seconds: u32) -> f64 {
+fn required_share_percent(duration_seconds: i32) -> f64 {
     let minutes = f64::from(duration_seconds) / 60.0;
     BASE_SHARE_PERCENT + SCALED_SHARE_PERCENT * (1.0 - (-minutes / SHARE_GROWTH_MINUTES).exp())
 }
 
-fn effective_duration(duration: Option<u32>) -> u32 {
+fn effective_duration(duration: Option<i32>) -> i32 {
     duration
         .filter(|seconds| *seconds > 0)
         .unwrap_or(FALLBACK_DURATION_SECONDS)
 }
 
 /// Returns the seconds of listening required before a play counts.
-pub(crate) fn required_seconds(duration: Option<u32>) -> u32 {
+pub(crate) fn required_seconds(duration: Option<i32>) -> i32 {
     let duration = effective_duration(duration);
     let required = f64::from(duration) * required_share_percent(duration) / 100.0;
-    (required.ceil() as u32).max(MIN_REQUIRED_SECONDS)
+    (required.ceil() as i32).max(MIN_REQUIRED_SECONDS)
 }
 
 /// Returns the seconds a user must wait between two counted plays of the same performance.
-pub(crate) fn cooldown_seconds(duration: Option<u32>) -> u32 {
+pub(crate) fn cooldown_seconds(duration: Option<i32>) -> i32 {
     effective_duration(duration)
 }

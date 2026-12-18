@@ -1,13 +1,13 @@
 //! Query functions for the `artworks` table and its illustrator and tag join tables.
 
-use sqlx::{Executor, MySql, MySqlConnection, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
 use crate::filter::{Clause, Subject, push_clauses};
 use crate::models::artwork::{Artwork, NewArtwork, UpdateArtwork};
 use crate::queries::artwork_favorites::FAVORITE_COUNT_EXPR;
-use crate::search::{WhereClause, like_pattern, push_text_or_id};
+use crate::search::{WhereClause, push_like, push_text_or_id};
 use crate::sort::SortDirection;
 
 type Result<T> = std::result::Result<T, DbError>;
@@ -30,13 +30,13 @@ fn map_write_error(error: sqlx::Error) -> DbError {
 
 /// Fetches an artwork by ID.
 pub async fn get_by_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
 ) -> Result<Option<Artwork>> {
     sqlx::query_as::<_, Artwork>(concat!(
         "SELECT ",
         artwork_columns!(),
-        " FROM artworks WHERE id = ?"
+        " FROM artworks WHERE id = $1"
     ))
     .bind(id)
     .fetch_optional(executor)
@@ -46,13 +46,13 @@ pub async fn get_by_id(
 
 /// Fetches the artwork whose original is the given asset.
 pub async fn get_by_asset_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     asset_id: Uuid,
 ) -> Result<Option<Artwork>> {
     sqlx::query_as::<_, Artwork>(concat!(
         "SELECT ",
         artwork_columns!(),
-        " FROM artworks WHERE asset_id = ?"
+        " FROM artworks WHERE asset_id = $1"
     ))
     .bind(asset_id)
     .fetch_optional(executor)
@@ -62,13 +62,13 @@ pub async fn get_by_asset_id(
 
 /// Fetches the artwork whose original is the external asset with the given URL.
 pub async fn get_by_external_url(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     external_url: &str,
 ) -> Result<Option<Artwork>> {
     sqlx::query_as::<_, Artwork>(concat!(
         "SELECT ",
         artwork_columns!(),
-        " FROM artworks WHERE asset_id IN (SELECT id FROM assets WHERE external_url = ?) LIMIT 1"
+        " FROM artworks WHERE asset_id IN (SELECT id FROM assets WHERE external_url = $1) LIMIT 1"
     ))
     .bind(external_url)
     .fetch_optional(executor)
@@ -79,8 +79,8 @@ pub async fn get_by_external_url(
 /// Filters applied by [`search`] and [`search_count`]. Every set field must match.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ArtworkFilter<'a> {
-    /// Case insensitive substring matched against the title, the description, any illustrator
-    /// name or any tag name, or the artwork id matched exactly.
+    /// Case and accent insensitive substring matched against the title, the description, any
+    /// illustrator name or any tag name, or the artwork id matched exactly.
     pub q: Option<&'a str>,
     /// Relation conditions, all of which must hold.
     pub clauses: &'a [Clause],
@@ -89,7 +89,7 @@ pub struct ArtworkFilter<'a> {
 }
 
 /// Appends the `WHERE` clause for `filter`, binding its values. Appends nothing for an empty filter.
-fn push_filters(builder: &mut QueryBuilder<MySql>, filter: ArtworkFilter<'_>) {
+fn push_filters(builder: &mut QueryBuilder<Postgres>, filter: ArtworkFilter<'_>) {
     let mut conditions = WhereClause::new(builder);
 
     if let Some(user_id) = filter.favorited_by {
@@ -108,20 +108,19 @@ fn push_filters(builder: &mut QueryBuilder<MySql>, filter: ArtworkFilter<'_>) {
         let builder = conditions.condition();
         builder.push("artworks.id IN (SELECT id FROM artworks WHERE ");
         push_text_or_id(builder, "title", q);
-        builder
-            .push(" OR description LIKE ")
-            .push_bind(like_pattern(q))
-            .push(
-                " UNION SELECT aa.artwork_id FROM artwork_artists aa \
-                 JOIN artists a ON a.id = aa.artist_id WHERE a.name LIKE ",
-            )
-            .push_bind(like_pattern(q))
-            .push(
-                " UNION SELECT ta.artwork_id FROM artwork_tags ta \
-                 JOIN tags t ON t.id = ta.tag_id WHERE t.name LIKE ",
-            )
-            .push_bind(like_pattern(q))
-            .push(")");
+        builder.push(" OR ");
+        push_like(builder, "description", q);
+        builder.push(
+            " UNION SELECT aa.artwork_id FROM artwork_artists aa \
+             JOIN artists a ON a.id = aa.artist_id WHERE ",
+        );
+        push_like(builder, "a.name", q);
+        builder.push(
+            " UNION SELECT ta.artwork_id FROM artwork_tags ta \
+             JOIN tags t ON t.id = ta.tag_id WHERE ",
+        );
+        push_like(builder, "t.name", q);
+        builder.push(")");
     }
 
     push_clauses(
@@ -142,7 +141,7 @@ pub enum SortKey {
 }
 
 /// Appends the `ORDER BY` clause. Ties are broken by artwork id in the same direction.
-fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortDirection) {
+fn push_order(builder: &mut QueryBuilder<Postgres>, sort: SortKey, direction: SortDirection) {
     let direction = direction.as_sql();
     builder.push(" ORDER BY ");
     match sort {
@@ -160,7 +159,7 @@ fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortD
 
 /// Returns a filtered page of artworks sorted by `sort` in `direction`.
 pub async fn search(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     filter: ArtworkFilter<'_>,
     sort: SortKey,
     direction: SortDirection,
@@ -172,9 +171,9 @@ pub async fn search(
     push_order(&mut builder, sort, direction);
     builder
         .push(" LIMIT ")
-        .push_bind(limit)
+        .push_bind(i64::from(limit))
         .push(" OFFSET ")
-        .push_bind(offset);
+        .push_bind(i64::from(offset));
 
     builder
         .build_query_as::<Artwork>()
@@ -185,28 +184,27 @@ pub async fn search(
 
 /// Returns the total number of artworks matching `filter`.
 pub async fn search_count(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     filter: ArtworkFilter<'_>,
-) -> Result<u64> {
-    let mut builder = QueryBuilder::new("SELECT COUNT(*) FROM artworks");
+) -> Result<i64> {
+    let mut builder = QueryBuilder::new("SELECT count(*) FROM artworks");
     push_filters(&mut builder, filter);
 
     builder
         .build_query_scalar::<i64>()
         .fetch_one(executor)
         .await
-        .map(|n| n as u64)
         .map_err(DbError::from)
 }
 
 /// Inserts a new artwork and returns the created row.
 ///
 /// Returns [`DbError::Conflict`] if another artwork already has the same original asset.
-pub async fn create(conn: &mut MySqlConnection, new: &NewArtwork) -> Result<Artwork> {
+pub async fn create(conn: &mut PgConnection, new: &NewArtwork) -> Result<Artwork> {
     sqlx::query_as::<_, Artwork>(concat!(
         "INSERT INTO artworks \
          (created_by, title, media, asset_id, sample_asset_id, thumbnail_asset_id, width, \
-         height) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING ",
+         height) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ",
         artwork_columns!()
     ))
     .bind(new.created_by)
@@ -224,25 +222,27 @@ pub async fn create(conn: &mut MySqlConnection, new: &NewArtwork) -> Result<Artw
 
 /// Updates an artwork's mutable fields. Returns `None` if the ID does not exist.
 pub async fn update(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     id: Uuid,
     upd: &UpdateArtwork,
 ) -> Result<Option<Artwork>> {
-    sqlx::query("UPDATE artworks SET title = ?, description = ? WHERE id = ?")
-        .bind(&upd.title)
-        .bind(&upd.description)
-        .bind(id)
-        .execute(&mut *conn)
-        .await
-        .map_err(DbError::from)?;
-    get_by_id(&mut *conn, id).await
+    sqlx::query_as::<_, Artwork>(concat!(
+        "UPDATE artworks SET title = $1, description = $2 WHERE id = $3 RETURNING ",
+        artwork_columns!()
+    ))
+    .bind(&upd.title)
+    .bind(&upd.description)
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+    .map_err(DbError::from)
 }
 
 /// Deletes an artwork by ID. Returns `true` if a row was deleted.
 ///
 /// The assets of the artwork are not removed, the caller cleans them up once unreferenced.
-pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> Result<bool> {
-    sqlx::query("DELETE FROM artworks WHERE id = ?")
+pub async fn delete(executor: impl Executor<'_, Database = Postgres>, id: Uuid) -> Result<bool> {
+    sqlx::query("DELETE FROM artworks WHERE id = $1")
         .bind(id)
         .execute(executor)
         .await
@@ -254,17 +254,17 @@ pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> 
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_artists(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     artwork_id: Uuid,
     artist_ids: &[Uuid],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM artwork_artists WHERE artwork_id = ?")
+    sqlx::query("DELETE FROM artwork_artists WHERE artwork_id = $1")
         .bind(artwork_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
     for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO artwork_artists (artwork_id, artist_id) VALUES (?, ?)")
+        sqlx::query("INSERT INTO artwork_artists (artwork_id, artist_id) VALUES ($1, $2)")
             .bind(artwork_id)
             .bind(artist_id)
             .execute(&mut *conn)
@@ -278,17 +278,17 @@ pub async fn set_artists(
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_tags(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     artwork_id: Uuid,
     tags: &[(Uuid, &str)],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM artwork_tags WHERE artwork_id = ?")
+    sqlx::query("DELETE FROM artwork_tags WHERE artwork_id = $1")
         .bind(artwork_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
     for &(tag_id, kind) in tags {
-        sqlx::query("INSERT INTO artwork_tags (artwork_id, tag_id, kind) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO artwork_tags (artwork_id, tag_id, kind) VALUES ($1, $2, $3)")
             .bind(artwork_id)
             .bind(tag_id)
             .bind(kind)

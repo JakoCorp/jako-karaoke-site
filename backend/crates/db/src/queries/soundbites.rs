@@ -5,14 +5,14 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, MySql, MySqlConnection, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
 use crate::models::artist::Artist;
 use crate::models::soundbite::{NewSoundbite, Soundbite, UpdateSoundbite};
 use crate::queries::soundbite_plays::PLAY_COUNT_EXPR;
-use crate::search::{WhereClause, like_pattern, push_text_or_id};
+use crate::search::{WhereClause, push_like, push_text_or_id};
 use crate::sort::SortDirection;
 
 type Result<T> = std::result::Result<T, DbError>;
@@ -39,13 +39,13 @@ fn map_write_error(error: sqlx::Error) -> DbError {
 
 /// Fetches a soundbite by ID.
 pub async fn get_by_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
 ) -> Result<Option<Soundbite>> {
     sqlx::query_as::<_, Soundbite>(concat!(
         "SELECT ",
         soundbite_columns!(),
-        " FROM soundbites WHERE id = ?"
+        " FROM soundbites WHERE id = $1"
     ))
     .bind(id)
     .fetch_optional(executor)
@@ -55,13 +55,13 @@ pub async fn get_by_id(
 
 /// Returns the length in seconds of a soundbite's audio, if it has one with a known length.
 pub async fn audio_length(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
-) -> Result<Option<u32>> {
-    sqlx::query_scalar::<_, Option<u32>>(
+) -> Result<Option<i32>> {
+    sqlx::query_scalar::<_, Option<i32>>(
         "SELECT a.length FROM soundbites s \
          JOIN assets a ON a.id = s.asset_id \
-         WHERE s.id = ?",
+         WHERE s.id = $1",
     )
     .bind(id)
     .fetch_optional(executor)
@@ -73,15 +73,15 @@ pub async fn audio_length(
 /// Filters applied by [`search`] and [`search_count`]. Every set field must match.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SoundbiteFilter<'a> {
-    /// Case insensitive substring matched against the title and any linked artist name, or the
-    /// soundbite id matched exactly.
+    /// Case and accent insensitive substring matched against the title and any linked artist
+    /// name, or the soundbite id matched exactly.
     pub q: Option<&'a str>,
     /// Only soundbites this user has marked as a favorite.
     pub favorited_by: Option<Uuid>,
 }
 
 /// Appends the `WHERE` clause for `filter`, binding its values. Appends nothing for an empty filter.
-fn push_filters(builder: &mut QueryBuilder<MySql>, filter: SoundbiteFilter<'_>) {
+fn push_filters(builder: &mut QueryBuilder<Postgres>, filter: SoundbiteFilter<'_>) {
     let mut conditions = WhereClause::new(builder);
 
     if let Some(user_id) = filter.favorited_by {
@@ -100,13 +100,12 @@ fn push_filters(builder: &mut QueryBuilder<MySql>, filter: SoundbiteFilter<'_>) 
         let builder = conditions.condition();
         builder.push("id IN (SELECT id FROM soundbites WHERE ");
         push_text_or_id(builder, "title", q);
-        builder
-            .push(
-                " UNION SELECT sa.soundbite_id FROM soundbite_artists sa \
-                 JOIN artists a ON a.id = sa.artist_id WHERE a.name LIKE ",
-            )
-            .push_bind(like_pattern(q))
-            .push(")");
+        builder.push(
+            " UNION SELECT sa.soundbite_id FROM soundbite_artists sa \
+             JOIN artists a ON a.id = sa.artist_id WHERE ",
+        );
+        push_like(builder, "a.name", q);
+        builder.push(")");
     }
 }
 
@@ -125,7 +124,7 @@ pub enum SortKey {
 const DATE_ORDER_COLUMNS: [&str; 4] = ["soundbite_date", "stream_number", "soundbite_number", "id"];
 
 /// Appends the `ORDER BY` clause. Ties are broken chronologically in the same direction.
-fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortDirection) {
+fn push_order(builder: &mut QueryBuilder<Postgres>, sort: SortKey, direction: SortDirection) {
     let direction = direction.as_sql();
     builder.push(" ORDER BY ");
 
@@ -153,7 +152,7 @@ fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortD
 
 /// Returns a page of soundbites matching `filter`, sorted by `sort` in `direction`.
 pub async fn search(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     filter: SoundbiteFilter<'_>,
     sort: SortKey,
     direction: SortDirection,
@@ -166,9 +165,9 @@ pub async fn search(
     push_order(&mut builder, sort, direction);
     builder
         .push(" LIMIT ")
-        .push_bind(limit)
+        .push_bind(i64::from(limit))
         .push(" OFFSET ")
-        .push_bind(offset);
+        .push_bind(i64::from(offset));
 
     builder
         .build_query_as::<Soundbite>()
@@ -179,17 +178,16 @@ pub async fn search(
 
 /// Returns the total number of soundbites matching `filter`.
 pub async fn search_count(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     filter: SoundbiteFilter<'_>,
-) -> Result<u64> {
-    let mut builder = QueryBuilder::new("SELECT COUNT(*) FROM soundbites");
+) -> Result<i64> {
+    let mut builder = QueryBuilder::new("SELECT count(*) FROM soundbites");
     push_filters(&mut builder, filter);
 
     builder
         .build_query_scalar::<i64>()
         .fetch_one(executor)
         .await
-        .map(|n| n as u64)
         .map_err(DbError::from)
 }
 
@@ -197,11 +195,11 @@ pub async fn search_count(
 ///
 /// Returns [`DbError::Conflict`] if a soundbite with the same date, stream number and soundbite
 /// number already exists.
-pub async fn create(conn: &mut MySqlConnection, new: &NewSoundbite) -> Result<Soundbite> {
+pub async fn create(conn: &mut PgConnection, new: &NewSoundbite) -> Result<Soundbite> {
     sqlx::query_as::<_, Soundbite>(concat!(
         "INSERT INTO soundbites \
          (created_by, title, soundbite_date, stream_number, soundbite_number) \
-         VALUES (?, ?, ?, ?, ?) RETURNING ",
+         VALUES ($1, $2, $3, $4, $5) RETURNING ",
         soundbite_columns!()
     ))
     .bind(new.created_by)
@@ -219,33 +217,33 @@ pub async fn create(conn: &mut MySqlConnection, new: &NewSoundbite) -> Result<So
 /// Returns [`DbError::Conflict`] if the new date, stream number and soundbite number are already
 /// taken by another soundbite.
 pub async fn update(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     id: Uuid,
     upd: &UpdateSoundbite,
 ) -> Result<Option<Soundbite>> {
-    sqlx::query(
+    sqlx::query_as::<_, Soundbite>(concat!(
         "UPDATE soundbites \
-         SET title = ?, soundbite_date = ?, stream_number = ?, soundbite_number = ? \
-         WHERE id = ?",
-    )
+         SET title = $1, soundbite_date = $2, stream_number = $3, soundbite_number = $4 \
+         WHERE id = $5 RETURNING ",
+        soundbite_columns!()
+    ))
     .bind(&upd.title)
     .bind(upd.soundbite_date)
     .bind(upd.stream_number)
     .bind(upd.soundbite_number)
     .bind(id)
-    .execute(&mut *conn)
+    .fetch_optional(conn)
     .await
-    .map_err(map_write_error)?;
-    get_by_id(&mut *conn, id).await
+    .map_err(map_write_error)
 }
 
 /// Sets the audio asset of a soundbite, replacing any previous one.
 pub async fn set_asset(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
     asset_id: Uuid,
 ) -> Result<()> {
-    sqlx::query("UPDATE soundbites SET asset_id = ? WHERE id = ?")
+    sqlx::query("UPDATE soundbites SET asset_id = $1 WHERE id = $2")
         .bind(asset_id)
         .bind(id)
         .execute(executor)
@@ -255,8 +253,8 @@ pub async fn set_asset(
 }
 
 /// Deletes a soundbite by ID. Returns `true` if a row was deleted.
-pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> Result<bool> {
-    sqlx::query("DELETE FROM soundbites WHERE id = ?")
+pub async fn delete(executor: impl Executor<'_, Database = Postgres>, id: Uuid) -> Result<bool> {
+    sqlx::query("DELETE FROM soundbites WHERE id = $1")
         .bind(id)
         .execute(executor)
         .await
@@ -268,7 +266,7 @@ pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> 
 ///
 /// Soundbites with no artists are absent from the returned map.
 pub async fn get_artists_batch(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     soundbite_ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<Artist>>> {
     if soundbite_ids.is_empty() {
@@ -320,17 +318,17 @@ pub async fn get_artists_batch(
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_artists(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     soundbite_id: Uuid,
     artist_ids: &[Uuid],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM soundbite_artists WHERE soundbite_id = ?")
+    sqlx::query("DELETE FROM soundbite_artists WHERE soundbite_id = $1")
         .bind(soundbite_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
     for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO soundbite_artists (soundbite_id, artist_id) VALUES (?, ?)")
+        sqlx::query("INSERT INTO soundbite_artists (soundbite_id, artist_id) VALUES ($1, $2)")
             .bind(soundbite_id)
             .bind(artist_id)
             .execute(&mut *conn)

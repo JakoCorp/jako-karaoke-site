@@ -30,7 +30,7 @@ use api_types::{
     tags::PerformanceTagKind,
 };
 use db::{
-    MySqlPool,
+    PgPool,
     error::DbError,
     filter::Subject,
     models::{NewLyrics, NewPerformance, UpdatePerformance, performance::Performance},
@@ -43,7 +43,7 @@ use crate::{
     error::ApiError,
     filters::parse_filters,
     pagination,
-    routes::common::{SortDir, search_text, validate_stream_position},
+    routes::common::{SortDir, search_text, validate_stream_position, validate_stream_time},
     state::AppState,
 };
 use params::{PerformanceListParams, PerformanceSort};
@@ -109,7 +109,7 @@ pub(crate) struct PerformancesApi;
 
 /// Hydrates a list of performances with singers and songs for use in summary responses.
 pub(crate) async fn build_performance_summaries(
-    pool: &MySqlPool,
+    pool: &PgPool,
     performances: Vec<Performance>,
 ) -> Result<Vec<PerformanceSummary>, ApiError> {
     let perf_ids: Vec<Uuid> = performances.iter().map(|p| p.id).collect();
@@ -200,7 +200,7 @@ pub fn router() -> Router<AppState> {
 }
 
 async fn hydrate(
-    pool: &MySqlPool,
+    pool: &PgPool,
     perf: db::models::Performance,
 ) -> Result<PerformanceResponse, ApiError> {
     let (songs, singers, tags, audio_rows, video_rows, play_count) = tokio::try_join!(
@@ -386,6 +386,7 @@ pub(crate) async fn create_performance(
         req.performance_number,
         "performance_number",
     )?;
+    validate_stream_time(req.stream_time)?;
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
 
     let lyrics_id = match req.lyrics {
@@ -452,6 +453,7 @@ pub(crate) async fn update_performance(
         req.performance_number,
         "performance_number",
     )?;
+    validate_stream_time(req.stream_time)?;
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
 
     let perf = queries::performances::update(

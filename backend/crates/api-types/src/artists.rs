@@ -117,7 +117,8 @@ pub struct ArtistSummary {
     /// Images attached to this artist.
     pub images: Vec<ArtistImageInfo>,
     /// Number of songs for which this artist is credited as an original artist.
-    pub song_count: u64,
+    #[schema(minimum = 0)]
+    pub song_count: i64,
 }
 
 /// A full artist record returned by detail and mutation endpoints.
@@ -134,9 +135,11 @@ pub struct ArtistResponse {
     /// External links for this artist.
     pub links: Vec<ArtistLinkInfo>,
     /// Number of songs for which this artist is credited as an original artist.
-    pub song_count: u64,
+    #[schema(minimum = 0)]
+    pub song_count: i64,
     /// Number of performances in which this artist appears as a singer.
-    pub performance_count: u64,
+    #[schema(minimum = 0)]
+    pub performance_count: i64,
 }
 
 /// Request body for `POST /api/artists`.

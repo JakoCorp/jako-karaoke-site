@@ -8,7 +8,7 @@ use db::models::tag::{NewTag, Tag};
 use db::queries::performances::{self, PerformanceFilter, SortKey};
 use db::queries::{artists, songs, tags};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 fn date(day: u32) -> NaiveDate {
@@ -38,7 +38,7 @@ fn with_clauses(clauses: &[Clause]) -> PerformanceFilter<'_> {
     }
 }
 
-async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
+async fn create_artist(pool: &PgPool, name: &str) -> Artist {
     let mut conn = pool.acquire().await.unwrap();
     artists::create(
         &mut conn,
@@ -51,7 +51,7 @@ async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
     .unwrap()
 }
 
-async fn create_tag(pool: &MySqlPool, name: &str) -> Tag {
+async fn create_tag(pool: &PgPool, name: &str) -> Tag {
     let mut conn = pool.acquire().await.unwrap();
     tags::get_or_create(
         &mut conn,
@@ -64,10 +64,10 @@ async fn create_tag(pool: &MySqlPool, name: &str) -> Tag {
 }
 
 async fn create_performance(
-    pool: &MySqlPool,
+    pool: &PgPool,
     performance_date: NaiveDate,
-    stream_number: Option<u8>,
-    performance_number: Option<u16>,
+    stream_number: Option<i16>,
+    performance_number: Option<i16>,
 ) -> Result<Performance, DbError> {
     let mut conn = pool.acquire().await.unwrap();
     performances::create(
@@ -86,7 +86,7 @@ async fn create_performance(
 }
 
 async fn search_ids(
-    pool: &MySqlPool,
+    pool: &PgPool,
     filter: PerformanceFilter<'_>,
     sort: SortKey,
     direction: SortDirection,
@@ -99,12 +99,12 @@ async fn search_ids(
         .collect()
 }
 
-async fn newest_first(pool: &MySqlPool, filter: PerformanceFilter<'_>) -> Vec<Uuid> {
+async fn newest_first(pool: &PgPool, filter: PerformanceFilter<'_>) -> Vec<Uuid> {
     search_ids(pool, filter, SortKey::PerformanceDate, SortDirection::Desc).await
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn stream_position_rules(pool: MySqlPool) {
+async fn stream_position_rules(pool: PgPool) {
     let streamed = create_performance(&pool, date(1), Some(1), Some(2))
         .await
         .unwrap();
@@ -151,7 +151,7 @@ async fn stream_position_rules(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_orders_chronologically_for_every_sort_key(pool: MySqlPool) {
+async fn search_orders_chronologically_for_every_sort_key(pool: PgPool) {
     let streamed_a = create_performance(&pool, date(1), Some(1), Some(1))
         .await
         .unwrap();
@@ -191,7 +191,7 @@ async fn search_orders_chronologically_for_every_sort_key(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_filters_by_singers(pool: MySqlPool) {
+async fn search_filters_by_singers(pool: PgPool) {
     let only_a = create_performance(&pool, date(1), Some(1), Some(1))
         .await
         .unwrap();
@@ -247,7 +247,7 @@ async fn search_filters_by_singers(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_filters_by_date_range_and_id(pool: MySqlPool) {
+async fn search_filters_by_date_range_and_id(pool: PgPool) {
     let first = create_performance(&pool, date(1), None, None)
         .await
         .unwrap();
@@ -279,7 +279,7 @@ async fn search_filters_by_date_range_and_id(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn tag_clause_matches_performance_and_song_tags(pool: MySqlPool) {
+async fn tag_clause_matches_performance_and_song_tags(pool: PgPool) {
     let tagged_directly = create_performance(&pool, date(1), None, None)
         .await
         .unwrap();
@@ -330,7 +330,7 @@ async fn tag_clause_matches_performance_and_song_tags(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn catalog_lists_used_tags_most_used_first(pool: MySqlPool) {
+async fn catalog_lists_used_tags_most_used_first(pool: PgPool) {
     let first = create_performance(&pool, date(1), None, None)
         .await
         .unwrap();
@@ -366,7 +366,7 @@ async fn catalog_lists_used_tags_most_used_first(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn years_lists_each_year_once_newest_first(pool: MySqlPool) {
+async fn years_lists_each_year_once_newest_first(pool: PgPool) {
     for (year, day) in [(2025, 1), (2026, 1), (2026, 2)] {
         let performance_date = NaiveDate::from_ymd_opt(year, 1, day).unwrap();
         create_performance(&pool, performance_date, None, None)

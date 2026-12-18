@@ -14,7 +14,8 @@ pub struct StartPlayResponse {
     /// Identifier of the opened play session.
     pub play_id: Uuid,
     /// Seconds of listening required before the play can be completed.
-    pub required_seconds: u32,
+    #[schema(minimum = 0)]
+    pub required_seconds: i32,
 }
 
 /// The outcome of completing a play session.
@@ -31,7 +32,8 @@ pub struct PerformancePlayer {
     #[serde(flatten)]
     pub user: UserSummary,
     /// Number of counted plays by the user on this performance.
-    pub play_count: u64,
+    #[schema(minimum = 0)]
+    pub play_count: i64,
     /// Timestamp of the user's most recent counted play.
     pub last_played_at: DateTime<Utc>,
 }
@@ -43,7 +45,8 @@ pub struct UserPerformancePlayEntry {
     #[serde(flatten)]
     pub performance: PerformanceSummary,
     /// Number of counted plays by the user on this performance.
-    pub user_play_count: u64,
+    #[schema(minimum = 0)]
+    pub user_play_count: i64,
     /// Timestamp of the user's most recent counted play.
     pub last_played_at: DateTime<Utc>,
 }
@@ -55,7 +58,8 @@ pub struct SoundbitePlayer {
     #[serde(flatten)]
     pub user: UserSummary,
     /// Number of counted plays by the user on this soundbite.
-    pub play_count: u64,
+    #[schema(minimum = 0)]
+    pub play_count: i64,
     /// Timestamp of the user's most recent counted play.
     pub last_played_at: DateTime<Utc>,
 }
@@ -70,12 +74,15 @@ pub struct UserSoundbitePlayEntry {
     /// Calendar date of the stream in which the soundbite occurred.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. Absent when not from a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. Absent when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub soundbite_number: Option<i16>,
     /// Number of counted plays by the user on this soundbite.
-    pub user_play_count: u64,
+    #[schema(minimum = 0)]
+    pub user_play_count: i64,
     /// Timestamp of the user's most recent counted play.
     pub last_played_at: DateTime<Utc>,
 }

@@ -25,9 +25,9 @@ pub struct Artwork {
     /// Small rendition used in grids.
     pub thumbnail_asset_id: Option<Uuid>,
     /// Width in pixels as displayed. `None` when unknown.
-    pub width: Option<u32>,
+    pub width: Option<i32>,
     /// Height in pixels as displayed. `None` when unknown.
-    pub height: Option<u32>,
+    pub height: Option<i32>,
 }
 
 /// Input for creating a new artwork from already stored assets.
@@ -42,8 +42,8 @@ pub struct NewArtwork {
     pub asset_id: Uuid,
     pub sample_asset_id: Option<Uuid>,
     pub thumbnail_asset_id: Option<Uuid>,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
 }
 
 /// Input for replacing an artwork's mutable scalar fields.

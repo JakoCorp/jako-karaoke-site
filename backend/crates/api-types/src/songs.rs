@@ -134,7 +134,8 @@ pub struct SongSummary {
     /// Cover images attached to this song.
     pub images: Vec<SongImageInfo>,
     /// Number of performances that reference this song.
-    pub performance_count: u64,
+    #[schema(minimum = 0)]
+    pub performance_count: i64,
 }
 
 /// Full song metadata returned by detail endpoints.
@@ -153,7 +154,8 @@ pub struct SongResponse {
     /// Cover images attached to this song.
     pub images: Vec<SongImageInfo>,
     /// Number of performances that reference this song.
-    pub performance_count: u64,
+    #[schema(minimum = 0)]
+    pub performance_count: i64,
     /// Whether `GET /api/songs/{id}/lyrics` has lyrics to return.
     pub has_lyrics: bool,
 }

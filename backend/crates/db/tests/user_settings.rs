@@ -1,9 +1,9 @@
 use db::models::{NewUser, UserSettings};
 use db::queries::{user_settings, users};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool, username: &str) -> Uuid {
+async fn create_user(pool: &PgPool, username: &str) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -30,7 +30,7 @@ fn custom_settings() -> UserSettings {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn upsert_inserts_replaces_and_is_scoped_per_user(pool: MySqlPool) {
+async fn upsert_inserts_replaces_and_is_scoped_per_user(pool: PgPool) {
     let user_a = create_user(&pool, "user_a").await;
     let user_b = create_user(&pool, "user_b").await;
     let mut conn = pool.acquire().await.unwrap();
@@ -50,10 +50,10 @@ async fn upsert_inserts_replaces_and_is_scoped_per_user(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn schema_defaults_match_model_defaults(pool: MySqlPool) {
+async fn schema_defaults_match_model_defaults(pool: PgPool) {
     let user_id = create_user(&pool, "user_a").await;
 
-    sqlx::query("INSERT INTO user_settings (user_id) VALUES (?)")
+    sqlx::query("INSERT INTO user_settings (user_id) VALUES ($1)")
         .bind(user_id)
         .execute(&pool)
         .await

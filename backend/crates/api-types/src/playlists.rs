@@ -70,7 +70,8 @@ pub struct PlaylistResponse {
     /// User who created this playlist. `None` for system generated playlists.
     pub created_by: Option<Uuid>,
     /// Number of performances in this playlist.
-    pub performance_count: u64,
+    #[schema(minimum = 0)]
+    pub performance_count: i64,
 }
 
 /// A performance within a playlist, including when it was added.

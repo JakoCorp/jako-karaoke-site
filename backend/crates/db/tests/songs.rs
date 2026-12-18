@@ -1,3 +1,4 @@
+use db::error::DbError;
 use db::filter::{self, Clause, FilterTarget, Subject, TagScope};
 use db::models::artist::{Artist, NewArtist};
 use db::models::song::{NewSong, Song, UpdateSong};
@@ -6,10 +7,10 @@ use db::models::user::NewUser;
 use db::queries::songs::{SongFilter, SortKey};
 use db::queries::{artists, songs, tags, users};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool) -> Uuid {
+async fn create_user(pool: &PgPool) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -24,7 +25,7 @@ async fn create_user(pool: &MySqlPool) -> Uuid {
     .id
 }
 
-async fn create_song(pool: &MySqlPool, title: &str, created_by: Option<Uuid>) -> Song {
+async fn create_song(pool: &PgPool, title: &str, created_by: Option<Uuid>) -> Song {
     let mut conn = pool.acquire().await.unwrap();
     songs::create(
         &mut conn,
@@ -38,7 +39,7 @@ async fn create_song(pool: &MySqlPool, title: &str, created_by: Option<Uuid>) ->
     .unwrap()
 }
 
-async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
+async fn create_artist(pool: &PgPool, name: &str) -> Artist {
     let mut conn = pool.acquire().await.unwrap();
     artists::create(
         &mut conn,
@@ -51,11 +52,7 @@ async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
     .unwrap()
 }
 
-async fn search_ids(
-    pool: &MySqlPool,
-    filter: SongFilter<'_>,
-    direction: SortDirection,
-) -> Vec<Uuid> {
+async fn search_ids(pool: &PgPool, filter: SongFilter<'_>, direction: SortDirection) -> Vec<Uuid> {
     songs::search(pool, filter, SortKey::PerformanceCount, direction, 10, 0)
         .await
         .unwrap()
@@ -65,7 +62,7 @@ async fn search_ids(
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn crud_roundtrip(pool: MySqlPool) {
+async fn crud_roundtrip(pool: PgPool) {
     let user_id = create_user(&pool).await;
     let created = create_song(&pool, "song_a", Some(user_id)).await;
 
@@ -87,12 +84,25 @@ async fn crud_roundtrip(pool: MySqlPool) {
     .unwrap();
     assert_eq!(updated.title, "song_b");
 
+    create_song(&pool, "Café", None).await;
+    create_song(&pool, "Cafe", None).await;
+    let recased = songs::create(
+        &mut conn,
+        &NewSong {
+            title: "café".to_string(),
+            created_by: None,
+            lyrics_id: None,
+        },
+    )
+    .await;
+    assert!(matches!(recased, Err(DbError::Conflict)));
+
     assert!(songs::delete(&pool, created.id).await.unwrap());
     assert!(songs::get_by_id(&pool, created.id).await.unwrap().is_none());
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_matches_title_artist_and_id(pool: MySqlPool) {
+async fn search_matches_title_artist_and_id(pool: PgPool) {
     let by_title = create_song(&pool, "needle_title", None).await;
     let by_artist = create_song(&pool, "song_b", None).await;
     let other = create_song(&pool, "song_c", None).await;
@@ -130,7 +140,7 @@ async fn search_matches_title_artist_and_id(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_filters_by_clauses_and_lists_used_catalog_values(pool: MySqlPool) {
+async fn search_filters_by_clauses_and_lists_used_catalog_values(pool: PgPool) {
     let tagged = create_song(&pool, "song_a", None).await;
     let untagged = create_song(&pool, "song_b", None).await;
 
@@ -184,7 +194,7 @@ async fn search_filters_by_clauses_and_lists_used_catalog_values(pool: MySqlPool
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn relations_are_replaced_on_set(pool: MySqlPool) {
+async fn relations_are_replaced_on_set(pool: PgPool) {
     let song = create_song(&pool, "song_a", None).await;
     let artist_a = create_artist(&pool, "artist_a").await;
     let artist_b = create_artist(&pool, "artist_b").await;

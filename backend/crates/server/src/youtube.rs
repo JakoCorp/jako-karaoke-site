@@ -37,7 +37,7 @@ struct ContentDetails {
 ///
 /// Returns `None` when no Google API key is configured, the URL is not a YouTube video,
 /// or the lookup fails. Failures are logged and never block the caller.
-pub(crate) async fn video_length(state: &AppState, external_url: &str) -> Option<u32> {
+pub(crate) async fn video_length(state: &AppState, external_url: &str) -> Option<i32> {
     let api_key = state.config.google_api_key.as_deref()?;
     let video_id = extract_video_id(external_url)?;
     match fetch_length(&state.http_client, api_key, &video_id).await {
@@ -56,7 +56,7 @@ async fn fetch_length(
     client: &reqwest::Client,
     api_key: &str,
     video_id: &str,
-) -> Result<Option<u32>, reqwest::Error> {
+) -> Result<Option<i32>, reqwest::Error> {
     let url = Url::parse_with_params(
         VIDEOS_ENDPOINT,
         &[
@@ -134,8 +134,8 @@ pub(crate) fn extract_video_id(external_url: &str) -> Option<String> {
 ///
 /// Returns `None` for malformed values and for zero length durations, which YouTube
 /// reports for live streams and premieres.
-fn parse_iso8601_duration(value: &str) -> Option<u32> {
-    let mut total_seconds: u32 = 0;
+fn parse_iso8601_duration(value: &str) -> Option<i32> {
+    let mut total_seconds: i32 = 0;
     let mut digits = String::new();
     let mut in_time_part = false;
 
@@ -144,7 +144,7 @@ fn parse_iso8601_duration(value: &str) -> Option<u32> {
             'T' => in_time_part = true,
             '0'..='9' => digits.push(character),
             unit => {
-                let amount: u32 = digits.parse().ok()?;
+                let amount: i32 = digits.parse().ok()?;
                 digits.clear();
                 let unit_seconds = match (in_time_part, unit) {
                     (false, 'D') => 86_400,

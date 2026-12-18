@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use db::{MySqlPool, queries};
+use db::{PgPool, queries};
 use tokio::time;
 
 const INTERVAL: Duration = Duration::from_secs(60 * 60);
@@ -11,7 +11,7 @@ const INTERVAL: Duration = Duration::from_secs(60 * 60);
 ///
 /// Intended to be spawned with [`tokio::spawn`] at startup, runs until the
 /// process exits.
-pub async fn run(pool: MySqlPool) {
+pub async fn run(pool: PgPool) {
     let mut interval = time::interval(INTERVAL);
     interval.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
     loop {

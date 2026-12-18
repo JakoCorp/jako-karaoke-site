@@ -8,7 +8,7 @@ use axum::{
 
 use api_types::filters::{CatalogGroup, CatalogResponse, CatalogValue, FilterField, FilterSubject};
 use db::{
-    MySqlPool,
+    PgPool,
     filter::{self, Subject},
     queries,
 };
@@ -81,7 +81,7 @@ fn catalog_fields(subject: Subject) -> &'static [FilterField] {
 }
 
 async fn field_values(
-    pool: &MySqlPool,
+    pool: &PgPool,
     subject: Subject,
     field: FilterField,
 ) -> Result<Vec<CatalogValue>, ApiError> {

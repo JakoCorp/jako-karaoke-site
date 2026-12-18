@@ -5,10 +5,10 @@ use db::models::user::NewUser;
 use db::queries::playlists::{self, PlaylistFilter, SortKey};
 use db::queries::{performances, users};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool) -> Uuid {
+async fn create_user(pool: &PgPool) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -24,7 +24,7 @@ async fn create_user(pool: &MySqlPool) -> Uuid {
 }
 
 async fn create_playlist(
-    pool: &MySqlPool,
+    pool: &PgPool,
     title: &str,
     kind: &str,
     is_public: bool,
@@ -45,7 +45,7 @@ async fn create_playlist(
     .unwrap()
 }
 
-async fn create_performance(pool: &MySqlPool) -> Uuid {
+async fn create_performance(pool: &PgPool) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     performances::create(
         &mut conn,
@@ -64,14 +64,14 @@ async fn create_performance(pool: &MySqlPool) -> Uuid {
     .id
 }
 
-async fn add_performances(pool: &MySqlPool, playlist_id: Uuid, performance_ids: &[Uuid]) {
+async fn add_performances(pool: &PgPool, playlist_id: Uuid, performance_ids: &[Uuid]) {
     let mut conn = pool.acquire().await.unwrap();
     playlists::add_performances(&mut conn, playlist_id, performance_ids)
         .await
         .unwrap();
 }
 
-async fn search_ids(pool: &MySqlPool, sort: SortKey, direction: SortDirection) -> Vec<Uuid> {
+async fn search_ids(pool: &PgPool, sort: SortKey, direction: SortDirection) -> Vec<Uuid> {
     playlists::search(pool, PlaylistFilter::default(), sort, direction, 10, 0)
         .await
         .unwrap()
@@ -80,19 +80,19 @@ async fn search_ids(pool: &MySqlPool, sort: SortKey, direction: SortDirection) -
         .collect()
 }
 
-async fn titles(pool: &MySqlPool, filter: PlaylistFilter<'_>) -> Vec<String> {
+async fn titles(pool: &PgPool, filter: PlaylistFilter<'_>) -> Vec<String> {
     let found = playlists::search(pool, filter, SortKey::Title, SortDirection::Asc, 10, 0)
         .await
         .unwrap();
     assert_eq!(
         playlists::search_count(pool, filter).await.unwrap(),
-        found.len() as u64
+        found.len() as i64
     );
     found.into_iter().map(|playlist| playlist.title).collect()
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_applies_visibility_owner_kind_and_title(pool: MySqlPool) {
+async fn search_applies_visibility_owner_kind_and_title(pool: PgPool) {
     let user_id = create_user(&pool).await;
     create_playlist(&pool, "playlist_a", "user", true, Some(user_id)).await;
     create_playlist(&pool, "playlist_b", "user", false, Some(user_id)).await;
@@ -134,7 +134,7 @@ async fn search_applies_visibility_owner_kind_and_title(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_sorts_by_every_key_in_both_directions(pool: MySqlPool) {
+async fn search_sorts_by_every_key_in_both_directions(pool: PgPool) {
     let playlist_b = create_playlist(&pool, "playlist_b", "user", true, None).await;
     let playlist_c = create_playlist(&pool, "playlist_c", "user", true, None).await;
     let playlist_a = create_playlist(&pool, "playlist_a", "user", true, None).await;
@@ -182,7 +182,7 @@ async fn search_sorts_by_every_key_in_both_directions(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn remove_performances_ignores_missing_entries(pool: MySqlPool) {
+async fn remove_performances_ignores_missing_entries(pool: PgPool) {
     let playlist = create_playlist(&pool, "playlist_a", "user", true, None).await;
     let performance_a = create_performance(&pool).await;
     let performance_b = create_performance(&pool).await;

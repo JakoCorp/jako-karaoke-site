@@ -35,7 +35,7 @@ pub(crate) struct NewFile<'a> {
     pub title: Option<String>,
     pub credits: Option<String>,
     pub source_url: Option<String>,
-    pub length: Option<u32>,
+    pub length: Option<i32>,
 }
 
 /// Writes a file to the file store and records it as an internal asset.

@@ -8,10 +8,10 @@ use db::models::user::{NewUser, User};
 use db::queries::artworks::{ArtworkFilter, SortKey};
 use db::queries::{artists, artwork_favorites, artworks, assets, tags, users};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_asset(pool: &MySqlPool, name: &str) -> Asset {
+async fn create_asset(pool: &PgPool, name: &str) -> Asset {
     let mut conn = pool.acquire().await.unwrap();
     assets::create_internal(
         &mut conn,
@@ -29,7 +29,7 @@ async fn create_asset(pool: &MySqlPool, name: &str) -> Asset {
     .unwrap()
 }
 
-async fn create_artwork(pool: &MySqlPool, title: &str) -> Artwork {
+async fn create_artwork(pool: &PgPool, title: &str) -> Artwork {
     let original = create_asset(pool, &format!("{title}_original")).await;
     let thumbnail = create_asset(pool, &format!("{title}_thumbnail")).await;
     let mut conn = pool.acquire().await.unwrap();
@@ -50,7 +50,7 @@ async fn create_artwork(pool: &MySqlPool, title: &str) -> Artwork {
     .unwrap()
 }
 
-async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
+async fn create_artist(pool: &PgPool, name: &str) -> Artist {
     let mut conn = pool.acquire().await.unwrap();
     artists::create(
         &mut conn,
@@ -63,7 +63,7 @@ async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
     .unwrap()
 }
 
-async fn create_tag(pool: &MySqlPool, name: &str) -> Tag {
+async fn create_tag(pool: &PgPool, name: &str) -> Tag {
     let mut conn = pool.acquire().await.unwrap();
     tags::get_or_create(
         &mut conn,
@@ -75,7 +75,7 @@ async fn create_tag(pool: &MySqlPool, name: &str) -> Tag {
     .unwrap()
 }
 
-async fn create_user(pool: &MySqlPool, username: &str) -> User {
+async fn create_user(pool: &PgPool, username: &str) -> User {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -89,14 +89,14 @@ async fn create_user(pool: &MySqlPool, username: &str) -> User {
     .unwrap()
 }
 
-async fn set_tags(pool: &MySqlPool, artwork: &Artwork, tags: &[(Uuid, &str)]) {
+async fn set_tags(pool: &PgPool, artwork: &Artwork, tags: &[(Uuid, &str)]) {
     let mut conn = pool.acquire().await.unwrap();
     artworks::set_tags(&mut conn, artwork.id, tags)
         .await
         .unwrap();
 }
 
-async fn set_artists(pool: &MySqlPool, artwork: &Artwork, artist_ids: &[Uuid]) {
+async fn set_artists(pool: &PgPool, artwork: &Artwork, artist_ids: &[Uuid]) {
     let mut conn = pool.acquire().await.unwrap();
     artworks::set_artists(&mut conn, artwork.id, artist_ids)
         .await
@@ -115,7 +115,7 @@ fn tag_clause(tag: &Tag, kind: &'static str, exclude: bool) -> Clause {
 }
 
 async fn titles(
-    pool: &MySqlPool,
+    pool: &PgPool,
     filter: ArtworkFilter<'_>,
     sort: SortKey,
     direction: SortDirection,
@@ -124,7 +124,7 @@ async fn titles(
         .await
         .unwrap();
     let total = artworks::search_count(pool, filter).await.unwrap();
-    assert_eq!(found.len() as u64, total);
+    assert_eq!(found.len() as i64, total);
     found
         .into_iter()
         .map(|artwork| artwork.title.unwrap())
@@ -132,7 +132,7 @@ async fn titles(
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn artwork_lifecycle(pool: MySqlPool) {
+async fn artwork_lifecycle(pool: PgPool) {
     let artwork = create_artwork(&pool, "artwork_a").await;
     assert_eq!(artwork.title.as_deref(), Some("artwork_a"));
     assert!(artwork.description.is_none());
@@ -268,7 +268,7 @@ async fn artwork_lifecycle(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_filters_sorts_and_lists_selected_values(pool: MySqlPool) {
+async fn search_filters_sorts_and_lists_selected_values(pool: PgPool) {
     let artwork_a = create_artwork(&pool, "artwork_a").await;
     let artwork_b = create_artwork(&pool, "artwork_b").await;
     let artwork_c = create_artwork(&pool, "artwork_c").await;

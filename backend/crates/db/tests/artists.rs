@@ -3,10 +3,10 @@ use db::models::asset::NewInternalAsset;
 use db::queries::artists::{self, SortKey};
 use db::queries::assets;
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
+async fn create_artist(pool: &PgPool, name: &str) -> Artist {
     let mut conn = pool.acquire().await.unwrap();
     artists::create(
         &mut conn,
@@ -19,7 +19,7 @@ async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
     .unwrap()
 }
 
-async fn create_asset(pool: &MySqlPool, hash_char: &str) -> Uuid {
+async fn create_asset(pool: &PgPool, hash_char: &str) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     assets::create_internal(
         &mut conn,
@@ -38,7 +38,7 @@ async fn create_asset(pool: &MySqlPool, hash_char: &str) -> Uuid {
     .id
 }
 
-async fn set_images(pool: &MySqlPool, artist_id: Uuid, asset_id: Uuid) {
+async fn set_images(pool: &PgPool, artist_id: Uuid, asset_id: Uuid) {
     let mut tx = pool.begin().await.unwrap();
     artists::set_images(&mut tx, artist_id, &[(asset_id, "avatar")])
         .await
@@ -47,7 +47,7 @@ async fn set_images(pool: &MySqlPool, artist_id: Uuid, asset_id: Uuid) {
 }
 
 async fn search_ids(
-    pool: &MySqlPool,
+    pool: &PgPool,
     q: Option<&str>,
     sort: SortKey,
     direction: SortDirection,
@@ -61,7 +61,7 @@ async fn search_ids(
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn crud_roundtrip(pool: MySqlPool) {
+async fn crud_roundtrip(pool: PgPool) {
     let created = create_artist(&pool, "artist_a").await;
 
     let fetched = artists::get_by_id(&pool, created.id)
@@ -96,7 +96,7 @@ async fn crud_roundtrip(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_sorts_and_matches_text_and_id(pool: MySqlPool) {
+async fn search_sorts_and_matches_text_and_id(pool: PgPool) {
     let artist_b = create_artist(&pool, "name_b").await;
     let artist_a = create_artist(&pool, "name_a").await;
     let artist_c = create_artist(&pool, "name_c").await;
@@ -130,7 +130,7 @@ async fn search_sorts_and_matches_text_and_id(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn images_are_replaced_and_batched(pool: MySqlPool) {
+async fn images_are_replaced_and_batched(pool: PgPool) {
     let artist_a = create_artist(&pool, "artist_a").await;
     let artist_b = create_artist(&pool, "artist_b").await;
     let asset_a = create_asset(&pool, "a").await;
@@ -153,7 +153,7 @@ async fn images_are_replaced_and_batched(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn links_lifecycle(pool: MySqlPool) {
+async fn links_lifecycle(pool: PgPool) {
     let artist = create_artist(&pool, "artist_a").await;
     let mut conn = pool.acquire().await.unwrap();
 

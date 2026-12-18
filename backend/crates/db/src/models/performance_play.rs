@@ -31,7 +31,7 @@ pub struct PlayProgress {
 pub struct PerformancePlayerRow {
     pub user_id: Uuid,
     pub username: String,
-    pub play_count: u64,
+    pub play_count: i64,
     pub last_played_at: DateTime<Utc>,
 }
 
@@ -40,6 +40,6 @@ pub struct PerformancePlayerRow {
 pub struct UserPlayRow {
     #[sqlx(flatten)]
     pub performance: Performance,
-    pub user_play_count: u64,
+    pub user_play_count: i64,
     pub last_played_at: DateTime<Utc>,
 }

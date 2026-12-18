@@ -36,7 +36,7 @@ impl Outcome {
 pub(crate) struct ProviderIdentity<'a> {
     /// Provider name stored on the pending signup, `twitch` or `discord`.
     pub provider: &'static str,
-    pub provider_id: u64,
+    pub provider_id: i64,
     /// Handle at the provider, offered as the default username.
     pub username: &'a str,
     pub avatar_url: Option<&'a str>,

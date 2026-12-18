@@ -136,12 +136,15 @@ pub struct CreatePerformanceRequest {
     /// Calendar date of the stream in which this performance occurred.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. Absent when not performed on a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. Absent when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub performance_number: Option<i16>,
     /// Offset in seconds from the start of the stream.
-    pub stream_time: Option<u32>,
+    #[schema(minimum = 0)]
+    pub stream_time: Option<i32>,
     /// IDs of songs featured in this performance.
     pub song_ids: Vec<Uuid>,
     /// IDs of artists who sang in this performance.
@@ -162,12 +165,15 @@ pub struct UpdatePerformanceRequest {
     /// Calendar date of the stream in which this performance occurred.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. Absent when not performed on a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. Absent when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub performance_number: Option<i16>,
     /// Offset in seconds from the start of the stream.
-    pub stream_time: Option<u32>,
+    #[schema(minimum = 0)]
+    pub stream_time: Option<i32>,
     /// IDs of songs featured in this performance.
     pub song_ids: Vec<Uuid>,
     /// IDs of artists who sang in this performance.
@@ -186,16 +192,20 @@ pub struct PerformanceSummary {
     /// Optional display title. Absent when no explicit title has been set.
     pub title: Option<String>,
     /// Number of times this performance has been played.
-    pub play_count: u64,
+    #[schema(minimum = 0)]
+    pub play_count: i64,
     /// Duration in seconds, taken from the primary audio.
-    pub duration: Option<u32>,
+    #[schema(minimum = 0)]
+    pub duration: Option<i32>,
     /// Calendar date of the stream.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. Absent when not performed on a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. Absent when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub performance_number: Option<i16>,
     /// Artists who sang in this performance.
     pub singers: Vec<ArtistInfo>,
     /// Songs featured in this performance.
@@ -212,18 +222,23 @@ pub struct PerformanceResponse {
     /// Optional display title. Absent when no explicit title has been set.
     pub title: Option<String>,
     /// Number of times this performance has been played.
-    pub play_count: u64,
+    #[schema(minimum = 0)]
+    pub play_count: i64,
     /// Duration in seconds, taken from the primary audio.
-    pub duration: Option<u32>,
+    #[schema(minimum = 0)]
+    pub duration: Option<i32>,
     /// Offset in seconds from the start of the stream.
-    pub stream_time: Option<u32>,
+    #[schema(minimum = 0)]
+    pub stream_time: Option<i32>,
     /// Calendar date of the stream.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. Absent when not performed on a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. Absent when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub performance_number: Option<i16>,
     /// Songs featured in this performance.
     pub songs: Vec<SongSummary>,
     /// Artists who sang in this performance.

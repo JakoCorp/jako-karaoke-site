@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sqlx::{Executor, MySql, MySqlConnection, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -17,10 +17,10 @@ type Result<T> = std::result::Result<T, DbError>;
 /// The `inserted` form is for a freshly inserted row, which has no songs yet.
 macro_rules! artist_columns {
     () => {
-        artist_columns!(@with "(SELECT COUNT(*) FROM song_original_artists WHERE artist_id = a.id)")
+        artist_columns!(@with "(SELECT count(*) FROM song_original_artists WHERE artist_id = a.id)")
     };
     (inserted) => {
-        artist_columns!(@with "0")
+        artist_columns!(@with "0::BIGINT")
     };
     (@with $song_count:literal) => {
         concat!("id, name, description, ", $song_count, " AS song_count")
@@ -42,13 +42,13 @@ pub struct ArtistImageRow {
 
 /// Fetches an artist by ID.
 pub async fn get_by_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
 ) -> Result<Option<Artist>> {
     sqlx::query_as::<_, Artist>(concat!(
         "SELECT ",
         artist_columns!(),
-        " FROM artists a WHERE id = ?"
+        " FROM artists a WHERE id = $1"
     ))
     .bind(id)
     .fetch_optional(executor)
@@ -58,19 +58,18 @@ pub async fn get_by_id(
 
 /// Returns the number of performances in which the artist appears as a singer.
 pub async fn performance_count(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
-) -> Result<u64> {
-    sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM performance_singers WHERE artist_id = ?")
+) -> Result<i64> {
+    sqlx::query_scalar::<_, i64>("SELECT count(*) FROM performance_singers WHERE artist_id = $1")
         .bind(id)
         .fetch_one(executor)
         .await
-        .map(|n| n as u64)
         .map_err(DbError::from)
 }
 
 /// Appends the `WHERE` clause for the optional query, binding its values. Appends nothing for `None`.
-fn push_filters(builder: &mut QueryBuilder<MySql>, q: Option<&str>) {
+fn push_filters(builder: &mut QueryBuilder<Postgres>, q: Option<&str>) {
     let mut conditions = WhereClause::new(builder);
 
     if let Some(q) = q {
@@ -91,7 +90,7 @@ pub enum SortKey {
 }
 
 /// Appends the `ORDER BY` clause. Ties are broken by artist id in the same direction.
-fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortDirection) {
+fn push_order(builder: &mut QueryBuilder<Postgres>, sort: SortKey, direction: SortDirection) {
     let column = match sort {
         SortKey::Name => "name",
         SortKey::SongCount => "song_count",
@@ -109,10 +108,10 @@ fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortD
 /// Returns artists matching an optional name query, sorted by `sort` in `direction`.
 ///
 /// When `q` is `None`, all artists are returned. When `q` is `Some`, results are
-/// filtered by a case-insensitive substring match against the artist name, or by an exact
-/// match when `q` is the artist id.
+/// filtered by a case and accent insensitive substring match against the artist name, or by an
+/// exact match when `q` is the artist id.
 pub async fn search(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     q: Option<&str>,
     sort: SortKey,
     direction: SortDirection,
@@ -124,9 +123,9 @@ pub async fn search(
     push_order(&mut builder, sort, direction);
     builder
         .push(" LIMIT ")
-        .push_bind(limit)
+        .push_bind(i64::from(limit))
         .push(" OFFSET ")
-        .push_bind(offset);
+        .push_bind(i64::from(offset));
 
     builder
         .build_query_as::<Artist>()
@@ -137,24 +136,23 @@ pub async fn search(
 
 /// Returns the total number of artists matching the optional name query.
 pub async fn search_count(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     q: Option<&str>,
-) -> Result<u64> {
-    let mut builder = QueryBuilder::new("SELECT COUNT(*) FROM artists");
+) -> Result<i64> {
+    let mut builder = QueryBuilder::new("SELECT count(*) FROM artists");
     push_filters(&mut builder, q);
 
     builder
         .build_query_scalar::<i64>()
         .fetch_one(executor)
         .await
-        .map(|n| n as u64)
         .map_err(DbError::from)
 }
 
 /// Inserts a new artist and returns the created row.
-pub async fn create(conn: &mut MySqlConnection, new: &NewArtist) -> Result<Artist> {
+pub async fn create(conn: &mut PgConnection, new: &NewArtist) -> Result<Artist> {
     sqlx::query_as::<_, Artist>(concat!(
-        "INSERT INTO artists (name, description) VALUES (?, ?) RETURNING ",
+        "INSERT INTO artists (name, description) VALUES ($1, $2) RETURNING ",
         artist_columns!(inserted)
     ))
     .bind(&new.name)
@@ -166,23 +164,25 @@ pub async fn create(conn: &mut MySqlConnection, new: &NewArtist) -> Result<Artis
 
 /// Updates an artist's mutable fields. Returns `None` if the ID does not exist.
 pub async fn update(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     id: Uuid,
     upd: &UpdateArtist,
 ) -> Result<Option<Artist>> {
-    sqlx::query("UPDATE artists SET name = ?, description = ? WHERE id = ?")
-        .bind(&upd.name)
-        .bind(&upd.description)
-        .bind(id)
-        .execute(&mut *conn)
-        .await
-        .map_err(DbError::from)?;
-    get_by_id(&mut *conn, id).await
+    sqlx::query_as::<_, Artist>(concat!(
+        "UPDATE artists a SET name = $1, description = $2 WHERE id = $3 RETURNING ",
+        artist_columns!()
+    ))
+    .bind(&upd.name)
+    .bind(&upd.description)
+    .bind(id)
+    .fetch_optional(conn)
+    .await
+    .map_err(DbError::from)
 }
 
 /// Deletes an artist by ID. Returns `true` if a row was deleted.
-pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> Result<bool> {
-    sqlx::query("DELETE FROM artists WHERE id = ?")
+pub async fn delete(executor: impl Executor<'_, Database = Postgres>, id: Uuid) -> Result<bool> {
+    sqlx::query("DELETE FROM artists WHERE id = $1")
         .bind(id)
         .execute(executor)
         .await
@@ -192,7 +192,7 @@ pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> 
 
 /// Returns the images for an artist joined with asset fields.
 pub async fn get_images(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     artist_id: Uuid,
 ) -> Result<Vec<ArtistImageRow>> {
     sqlx::query_as::<_, ArtistImageRow>(
@@ -200,7 +200,7 @@ pub async fn get_images(
          a.title, a.credits, a.source_url, a.storage_url, a.internal_path, a.external_url \
          FROM assets a \
          JOIN artist_images aimg ON aimg.asset_id = a.id \
-         WHERE aimg.artist_id = ?",
+         WHERE aimg.artist_id = $1",
     )
     .bind(artist_id)
     .fetch_all(executor)
@@ -212,7 +212,7 @@ pub async fn get_images(
 ///
 /// Artists with no images are absent from the returned map.
 pub async fn get_images_batch(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     artist_ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<ArtistImageRow>>> {
     if artist_ids.is_empty() {
@@ -272,29 +272,32 @@ pub async fn get_images_batch(
 
 /// Inserts a single `artist_images` join row.
 pub async fn link_image(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     artist_id: Uuid,
     asset_id: Uuid,
     kind: &str,
 ) -> Result<()> {
-    sqlx::query("INSERT IGNORE INTO artist_images (artist_id, asset_id, kind) VALUES (?, ?, ?)")
-        .bind(artist_id)
-        .bind(asset_id)
-        .bind(kind)
-        .execute(conn)
-        .await
-        .map(|_| ())
-        .map_err(DbError::from)
+    sqlx::query(
+        "INSERT INTO artist_images (artist_id, asset_id, kind) VALUES ($1, $2, $3) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(artist_id)
+    .bind(asset_id)
+    .bind(kind)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Updates the kind of an `artist_images` join row. Returns `true` if a row was updated.
 pub async fn update_image_kind(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     artist_id: Uuid,
     asset_id: Uuid,
     kind: &str,
 ) -> Result<bool> {
-    sqlx::query("UPDATE artist_images SET kind = ? WHERE artist_id = ? AND asset_id = ?")
+    sqlx::query("UPDATE artist_images SET kind = $1 WHERE artist_id = $2 AND asset_id = $3")
         .bind(kind)
         .bind(artist_id)
         .bind(asset_id)
@@ -306,11 +309,11 @@ pub async fn update_image_kind(
 
 /// Removes a single `artist_images` join row. Returns `true` if a row was deleted.
 pub async fn unlink_image(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     artist_id: Uuid,
     asset_id: Uuid,
 ) -> Result<bool> {
-    sqlx::query("DELETE FROM artist_images WHERE artist_id = ? AND asset_id = ?")
+    sqlx::query("DELETE FROM artist_images WHERE artist_id = $1 AND asset_id = $2")
         .bind(artist_id)
         .bind(asset_id)
         .execute(executor)
@@ -323,17 +326,17 @@ pub async fn unlink_image(
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_images(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     artist_id: Uuid,
     images: &[(Uuid, &str)],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM artist_images WHERE artist_id = ?")
+    sqlx::query("DELETE FROM artist_images WHERE artist_id = $1")
         .bind(artist_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
     for &(asset_id, kind) in images {
-        sqlx::query("INSERT INTO artist_images (artist_id, asset_id, kind) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO artist_images (artist_id, asset_id, kind) VALUES ($1, $2, $3)")
             .bind(artist_id)
             .bind(asset_id)
             .bind(kind)
@@ -346,12 +349,12 @@ pub async fn set_images(
 
 /// Returns all external links for an artist.
 pub async fn get_links(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     artist_id: Uuid,
 ) -> Result<Vec<ArtistLink>> {
     sqlx::query_as::<_, ArtistLink>(
         "SELECT id, artist_id, url, kind, label \
-         FROM artist_links WHERE artist_id = ?",
+         FROM artist_links WHERE artist_id = $1",
     )
     .bind(artist_id)
     .fetch_all(executor)
@@ -361,12 +364,12 @@ pub async fn get_links(
 
 /// Creates a single external link for an artist.
 pub async fn create_link(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     artist_id: Uuid,
     link: &NewArtistLink,
 ) -> Result<ArtistLink> {
     sqlx::query_as::<_, ArtistLink>(
-        "INSERT INTO artist_links (artist_id, url, kind, label) VALUES (?, ?, ?, ?) \
+        "INSERT INTO artist_links (artist_id, url, kind, label) VALUES ($1, $2, $3, $4) \
          RETURNING id, artist_id, url, kind, label",
     )
     .bind(artist_id)
@@ -380,12 +383,12 @@ pub async fn create_link(
 
 /// Replaces the url, kind, and label of an artist link by its ID.
 pub async fn update_link(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     link_id: Uuid,
     link: &NewArtistLink,
 ) -> Result<Option<ArtistLink>> {
     sqlx::query_as::<_, ArtistLink>(
-        "UPDATE artist_links SET url = ?, kind = ?, label = ? WHERE id = ? \
+        "UPDATE artist_links SET url = $1, kind = $2, label = $3 WHERE id = $4 \
          RETURNING id, artist_id, url, kind, label",
     )
     .bind(&link.url)
@@ -399,10 +402,10 @@ pub async fn update_link(
 
 /// Deletes a single artist link by its ID. Returns `true` if the row existed.
 pub async fn delete_link(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     link_id: Uuid,
 ) -> Result<bool> {
-    let result = sqlx::query("DELETE FROM artist_links WHERE id = ?")
+    let result = sqlx::query("DELETE FROM artist_links WHERE id = $1")
         .bind(link_id)
         .execute(executor)
         .await
