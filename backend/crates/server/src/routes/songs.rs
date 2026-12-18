@@ -25,7 +25,7 @@ use api_types::{
     tags::SongTagKind,
 };
 use db::{
-    MySqlPool,
+    PgPool,
     error::DbError,
     filter::Subject,
     models::{NewLyrics, NewSong, UpdateSong},
@@ -106,7 +106,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// Loads all related entities for a song row into a full [`SongResponse`].
-async fn hydrate(pool: &MySqlPool, song: db::models::Song) -> Result<SongResponse, ApiError> {
+async fn hydrate(pool: &PgPool, song: db::models::Song) -> Result<SongResponse, ApiError> {
     let (artists, tags, images) = tokio::try_join!(
         queries::songs::get_original_artists(pool, song.id),
         queries::songs::get_tags(pool, song.id),
@@ -139,7 +139,7 @@ async fn hydrate(pool: &MySqlPool, song: db::models::Song) -> Result<SongRespons
         artists,
         tags,
         images,
-        performance_count: song.performance_count as u64,
+        performance_count: song.performance_count,
         has_lyrics: song.lyrics_id.is_some(),
     })
 }
@@ -207,7 +207,7 @@ pub(crate) async fn list_songs(
                 title: s.title,
                 artists,
                 images,
-                performance_count: s.performance_count as u64,
+                performance_count: s.performance_count,
             }
         })
         .collect();

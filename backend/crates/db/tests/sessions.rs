@@ -1,10 +1,10 @@
 use chrono::{Duration, Utc};
 use db::models::user::NewUser;
 use db::queries::{sessions, users};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool) -> Uuid {
+async fn create_user(pool: &PgPool) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -20,7 +20,7 @@ async fn create_user(pool: &MySqlPool) -> Uuid {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn session_roundtrip(pool: MySqlPool) {
+async fn session_roundtrip(pool: PgPool) {
     let user_id = create_user(&pool).await;
     let expires_at = Utc::now() + Duration::hours(1);
     sessions::create(&pool, "token_a", user_id, expires_at)
@@ -43,7 +43,7 @@ async fn session_roundtrip(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn suspended_users_have_no_valid_sessions(pool: MySqlPool) {
+async fn suspended_users_have_no_valid_sessions(pool: PgPool) {
     let user_id = create_user(&pool).await;
     let expires_at = Utc::now() + Duration::hours(1);
     sessions::create(&pool, "token_a", user_id, expires_at)
@@ -80,7 +80,7 @@ async fn suspended_users_have_no_valid_sessions(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn expired_sessions_are_hidden_and_purged(pool: MySqlPool) {
+async fn expired_sessions_are_hidden_and_purged(pool: PgPool) {
     let user_id = create_user(&pool).await;
     let valid = Utc::now() + Duration::hours(1);
     let expired = Utc::now() - Duration::seconds(1);

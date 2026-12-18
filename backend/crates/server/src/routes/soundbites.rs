@@ -20,7 +20,7 @@ use api_types::{
     soundbites::{CreateSoundbiteRequest, SoundbiteResponse, UpdateSoundbiteRequest},
 };
 use db::{
-    MySqlPool,
+    PgPool,
     error::DbError,
     models::{NewSoundbite, Soundbite, UpdateSoundbite},
     queries::{self, soundbites::SoundbiteFilter},
@@ -99,7 +99,7 @@ fn missing_audio() -> ApiError {
 
 /// Hydrates a list of soundbites with their artists, audio and play counts for list responses.
 pub(crate) async fn build_soundbite_responses(
-    pool: &MySqlPool,
+    pool: &PgPool,
     soundbites: Vec<Soundbite>,
 ) -> Result<Vec<SoundbiteResponse>, ApiError> {
     let soundbite_ids: Vec<Uuid> = soundbites.iter().map(|s| s.id).collect();
@@ -134,7 +134,7 @@ pub(crate) async fn build_soundbite_responses(
         .collect()
 }
 
-async fn hydrate(pool: &MySqlPool, soundbite: Soundbite) -> Result<SoundbiteResponse, ApiError> {
+async fn hydrate(pool: &PgPool, soundbite: Soundbite) -> Result<SoundbiteResponse, ApiError> {
     let (mut artists_by_soundbite, asset, play_count) = tokio::try_join!(
         queries::soundbites::get_artists_batch(pool, std::slice::from_ref(&soundbite.id)),
         async {

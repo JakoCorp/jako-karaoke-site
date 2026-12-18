@@ -19,10 +19,12 @@ pub struct CreateSoundbiteRequest {
     /// Calendar date of the stream in which this soundbite occurred.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. Absent when not from a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. Absent when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub soundbite_number: Option<i16>,
     /// IDs of the artists this soundbite pertains to.
     pub artist_ids: Vec<Uuid>,
 }
@@ -35,10 +37,12 @@ pub struct UpdateSoundbiteRequest {
     /// Calendar date of the stream in which this soundbite occurred.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. Absent when not from a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. Absent when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub soundbite_number: Option<i16>,
     /// IDs of the artists this soundbite pertains to.
     pub artist_ids: Vec<Uuid>,
 }
@@ -53,16 +57,20 @@ pub struct SoundbiteResponse {
     /// Calendar date of the stream in which this soundbite occurred.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. Absent when not from a stream.
-    pub stream_number: Option<u8>,
+    #[schema(minimum = 0)]
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. Absent when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    #[schema(minimum = 0)]
+    pub soundbite_number: Option<i16>,
     /// Artists this soundbite pertains to.
     pub artists: Vec<ArtistInfo>,
     /// The audio file of this soundbite. Absent until audio is uploaded.
     pub audio: Option<AssetInfo>,
     /// Number of times this soundbite has been played.
-    pub play_count: u64,
+    #[schema(minimum = 0)]
+    pub play_count: i64,
     /// Duration in seconds, when it could be determined from the audio file.
-    pub duration: Option<u32>,
+    #[schema(minimum = 0)]
+    pub duration: Option<i32>,
 }

@@ -21,10 +21,10 @@ pub struct Soundbite {
     /// Calendar date of the stream.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. `None` when not from a stream.
-    pub stream_number: Option<u8>,
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. `None` when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    pub soundbite_number: Option<i16>,
 }
 
 /// Input for creating a new soundbite.
@@ -39,10 +39,10 @@ pub struct NewSoundbite {
     /// Calendar date of the stream.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. `None` when not from a stream.
-    pub stream_number: Option<u8>,
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. `None` when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    pub soundbite_number: Option<i16>,
 }
 
 /// Input for replacing a soundbite's mutable scalar fields.
@@ -56,8 +56,8 @@ pub struct UpdateSoundbite {
     /// Calendar date of the stream.
     pub soundbite_date: NaiveDate,
     /// Stream index within `soundbite_date`, 1-based. `None` when not from a stream.
-    pub stream_number: Option<u8>,
+    pub stream_number: Option<i16>,
     /// Soundbite index within `soundbite_date` + `stream_number`, 1-based. `None` when not from a
     /// stream.
-    pub soundbite_number: Option<u16>,
+    pub soundbite_number: Option<i16>,
 }

@@ -14,7 +14,7 @@ const DEFAULT_BACKUP_KEEP_DAYS: u32 = 14;
 /// All fields are populated from environment variables by [`Config::from_env`].
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// MySQL connection string.
+    /// DB connection string.
     pub database_url: String,
     /// TCP port the HTTP server listens on. Defaults to 3000.
     pub port: u16,

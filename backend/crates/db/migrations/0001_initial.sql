@@ -1,49 +1,55 @@
+-- Collations
+-- case_insensitive ignores case, kana type and width.
+-- case_accent_insensitive also ignores accents. Used by text search.
+CREATE COLLATION case_insensitive (PROVIDER = ICU, LOCALE = 'und-u-ks-level2', DETERMINISTIC = FALSE);
+CREATE COLLATION case_accent_insensitive (PROVIDER = ICU, LOCALE = 'und-u-ks-level1', DETERMINISTIC = FALSE);
+
 -- Assets
 -- Each row is either an internal file (hash + storage_url set) or an external URL (external_url set).
-CREATE TABLE IF NOT EXISTS assets (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
+CREATE TABLE assets (
+    id UUID NOT NULL DEFAULT uuidv7(),
     title VARCHAR(255) NULL,
     credits TEXT NULL,
     source_url VARCHAR(1024) NULL,
-    hash CHAR(64) NULL,
+    hash VARCHAR(64) NULL,
     storage_url VARCHAR(512) NULL,
     internal_path VARCHAR(512) NULL,
     external_url VARCHAR(1024) NULL,
-    length INT UNSIGNED NULL,
+    length INTEGER NULL CHECK (length >= 0),
     PRIMARY KEY (id),
-    UNIQUE INDEX (hash),
+    UNIQUE (hash),
     CONSTRAINT chk_asset_source CHECK (
         (hash IS NOT NULL AND external_url IS NULL)
         OR (hash IS NULL AND external_url IS NOT NULL)
     )
-) ENGINE = InnoDB;
+);
 
 -- Users
--- Username is case-insensitive for uniqueness (ci collation) but case-preserving
-CREATE TABLE IF NOT EXISTS users (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    username VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
-    twitch_id BIGINT UNSIGNED NULL,
-    discord_id BIGINT UNSIGNED NULL,
-    username_changed_at DATETIME NULL,
-    suspended_at DATETIME NULL,
+-- Usernames are case insensitive for uniqueness but case preserving.
+CREATE TABLE users (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    username VARCHAR(64) COLLATE case_insensitive NOT NULL,
+    twitch_id BIGINT NULL,
+    discord_id BIGINT NULL,
+    username_changed_at TIMESTAMPTZ NULL,
+    suspended_at TIMESTAMPTZ NULL,
     PRIMARY KEY (id),
-    UNIQUE INDEX (username),
-    UNIQUE INDEX (twitch_id),
-    UNIQUE INDEX (discord_id)
-) ENGINE = InnoDB;
+    UNIQUE (username),
+    UNIQUE (twitch_id),
+    UNIQUE (discord_id)
+);
 
 -- User <-> Asset/Avatar (one avatar per user)
-CREATE TABLE IF NOT EXISTS user_avatars (
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
-    PRIMARY KEY (user_id),
-    INDEX (asset_id)
-) ENGINE = InnoDB;
+CREATE TABLE user_avatars (
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL REFERENCES assets (id),
+    PRIMARY KEY (user_id)
+);
+CREATE INDEX ON user_avatars (asset_id);
 
 -- Per user preferences
-CREATE TABLE IF NOT EXISTS user_settings (
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+CREATE TABLE user_settings (
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     download_filename_template VARCHAR(128) NOT NULL DEFAULT '{date} {stream_number} #{performance_number} {title}',
     download_include_cover_art BOOLEAN NOT NULL DEFAULT TRUE,
     download_include_lyrics BOOLEAN NOT NULL DEFAULT FALSE,
@@ -51,150 +57,154 @@ CREATE TABLE IF NOT EXISTS user_settings (
     download_include_singers BOOLEAN NOT NULL DEFAULT TRUE,
     download_include_original_artists BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (user_id)
-) ENGINE = InnoDB;
+);
 
 -- Pending OAuth claims awaiting username selection
-CREATE TABLE IF NOT EXISTS pending_oauth (
-    token CHAR(64) NOT NULL,
+CREATE TABLE pending_oauth (
+    token VARCHAR(64) NOT NULL,
     provider VARCHAR(16) NOT NULL,
-    provider_id BIGINT UNSIGNED NOT NULL,
+    provider_id BIGINT NOT NULL,
     suggested_username VARCHAR(64) NOT NULL,
     avatar_url VARCHAR(512) NULL,
-    expires_at DATETIME NOT NULL,
-    PRIMARY KEY (token),
-    INDEX (expires_at)
-) ENGINE = InnoDB;
+    expires_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (token)
+);
+CREATE INDEX ON pending_oauth (expires_at);
 
 -- User Capabilities
-CREATE TABLE IF NOT EXISTS user_capabilities (
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+CREATE TABLE user_capabilities (
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     capability VARCHAR(64) NOT NULL,
     PRIMARY KEY (user_id, capability)
-) ENGINE = InnoDB;
+);
 
 -- User Suspensions
-CREATE TABLE IF NOT EXISTS user_suspensions (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    suspended_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
+CREATE TABLE user_suspensions (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    suspended_by UUID NULL REFERENCES users (id) ON DELETE SET NULL,
     reason VARCHAR(500) NOT NULL,
-    suspended_at DATETIME NOT NULL,
-    lifted_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
-    lifted_at DATETIME NULL,
-    PRIMARY KEY (id),
-    INDEX (user_id, suspended_at)
-) ENGINE = InnoDB;
+    suspended_at TIMESTAMPTZ NOT NULL,
+    lifted_by UUID NULL REFERENCES users (id) ON DELETE SET NULL,
+    lifted_at TIMESTAMPTZ NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ON user_suspensions (user_id, suspended_at);
+CREATE INDEX ON user_suspensions (suspended_by);
+CREATE INDEX ON user_suspensions (lifted_by);
 
 -- Sessions
 -- id is the SHA256 hash (hex) of the opaque session token issued to the client.
-CREATE TABLE IF NOT EXISTS sessions (
-    id CHAR(64) NOT NULL,
-    user_id BINARY(16) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    expires_at DATETIME NOT NULL,
-    PRIMARY KEY (id),
-    INDEX (user_id),
-    INDEX (expires_at),
-    CONSTRAINT FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE = InnoDB;
+CREATE TABLE sessions (
+    id VARCHAR(64) NOT NULL,
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ON sessions (user_id);
+CREATE INDEX ON sessions (expires_at);
 
 -- Tags
-CREATE TABLE IF NOT EXISTS tags (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    name VARCHAR(64) NOT NULL,
+CREATE TABLE tags (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    name VARCHAR(64) COLLATE case_insensitive NOT NULL,
     PRIMARY KEY (id),
-    UNIQUE INDEX (name)
-) ENGINE = InnoDB;
+    UNIQUE (name)
+);
 
 -- Lyrics
-CREATE TABLE IF NOT EXISTS lyrics (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
+CREATE TABLE lyrics (
+    id UUID NOT NULL DEFAULT uuidv7(),
     content TEXT NOT NULL,
     PRIMARY KEY (id)
-) ENGINE = InnoDB;
+);
 
 -- Playlists
-CREATE TABLE IF NOT EXISTS playlists (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    title VARCHAR(256) NOT NULL,
+CREATE TABLE playlists (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    title VARCHAR(256) COLLATE case_insensitive NOT NULL,
     description TEXT NULL,
     kind VARCHAR(64) NOT NULL,
     is_public BOOLEAN NOT NULL DEFAULT TRUE,
-    created_by BINARY(16) NULL REFERENCES users (id) ON DELETE CASCADE,
-    PRIMARY KEY (id),
-    INDEX (title),
-    INDEX (kind),
-    INDEX (is_public),
-    INDEX (created_by, kind)
-) ENGINE = InnoDB;
+    created_by UUID NULL REFERENCES users (id) ON DELETE CASCADE,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ON playlists (title);
+CREATE INDEX ON playlists (kind);
+CREATE INDEX ON playlists (is_public);
+CREATE INDEX ON playlists (created_by, kind);
 
 -- Artists
 -- Representative of both original artists of a song and any singers.
-CREATE TABLE IF NOT EXISTS artists (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    name VARCHAR(256) NOT NULL,
+CREATE TABLE artists (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    name VARCHAR(256) COLLATE case_insensitive NOT NULL,
     description TEXT NULL,
     PRIMARY KEY (id),
-    UNIQUE INDEX (name)
-) ENGINE = InnoDB;
+    UNIQUE (name)
+);
 
 -- Artist external links (e.g. YouTube, website)
-CREATE TABLE IF NOT EXISTS artist_links (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+CREATE TABLE artist_links (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    artist_id UUID NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
     url VARCHAR(1024) NOT NULL,
     kind VARCHAR(32) NOT NULL,
     label VARCHAR(128) NULL,
-    PRIMARY KEY (id),
-    INDEX (artist_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (id)
+);
+CREATE INDEX ON artist_links (artist_id);
 
 -- Artist <-> Asset (M2M)
 -- kind denotes the semantic role of the image (e.g. "avatar").
-CREATE TABLE IF NOT EXISTS artist_images (
-    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
-    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
+CREATE TABLE artist_images (
+    artist_id UUID NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL REFERENCES assets (id),
     kind VARCHAR(32) NOT NULL,
-    PRIMARY KEY (artist_id, asset_id),
-    INDEX (artist_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (artist_id, asset_id)
+);
+CREATE INDEX ON artist_images (asset_id);
 
 -- Songs
 -- Has default base lyrics of a song
-CREATE TABLE IF NOT EXISTS songs (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    title VARCHAR(256) NOT NULL,
-    created_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
-    lyrics_id BINARY(16) NULL REFERENCES lyrics (id) ON DELETE SET NULL,
+CREATE TABLE songs (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    title VARCHAR(256) COLLATE case_insensitive NOT NULL,
+    created_by UUID NULL REFERENCES users (id) ON DELETE SET NULL,
+    lyrics_id UUID NULL REFERENCES lyrics (id) ON DELETE SET NULL,
     PRIMARY KEY (id),
-    UNIQUE INDEX (title)
-) ENGINE = InnoDB;
+    UNIQUE (title)
+);
+CREATE INDEX ON songs (created_by);
+CREATE INDEX ON songs (lyrics_id);
 
 -- Song <-> Asset (M2M)
 -- kind denotes the semantic role of the image (e.g. "cover_art").
-CREATE TABLE IF NOT EXISTS song_images (
-    song_id BINARY(16) NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
-    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
+CREATE TABLE song_images (
+    song_id UUID NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL REFERENCES assets (id),
     kind VARCHAR(32) NOT NULL,
     PRIMARY KEY (song_id, asset_id)
-) ENGINE = InnoDB;
+);
+CREATE INDEX ON song_images (asset_id);
 
 -- Song <-> Original Artist (M2M)
-CREATE TABLE IF NOT EXISTS song_original_artists (
-    song_id BINARY(16) NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
-    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
-    PRIMARY KEY (song_id, artist_id),
-    INDEX (artist_id)
-) ENGINE = InnoDB;
+CREATE TABLE song_original_artists (
+    song_id UUID NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    artist_id UUID NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+    PRIMARY KEY (song_id, artist_id)
+);
+CREATE INDEX ON song_original_artists (artist_id);
 
 -- Song <-> Tag (M2M)
-CREATE TABLE IF NOT EXISTS song_tags (
-    song_id BINARY(16) NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
-    tag_id BINARY(16) NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+CREATE TABLE song_tags (
+    song_id UUID NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    tag_id UUID NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
     kind VARCHAR(32) NOT NULL,
-    PRIMARY KEY (song_id, tag_id),
-    INDEX (tag_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (song_id, tag_id)
+);
+CREATE INDEX ON song_tags (tag_id);
 
 -- Performances
 -- Representative of a song/mashup performed on stream, or published elsewhere (e.g. an upload)
@@ -203,179 +213,181 @@ CREATE TABLE IF NOT EXISTS song_tags (
 --  Or its a mashup of multiple songs and needs one lyrics from the set.
 --
 -- Stream and performance numbers are both NULL for performances that did not happen on a stream.
-CREATE TABLE IF NOT EXISTS performances (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    title VARCHAR(256) NULL,
-    created_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
-    lyrics_id BINARY(16) NULL REFERENCES lyrics (id) ON DELETE SET NULL,
-    stream_time INT UNSIGNED NULL,
+CREATE TABLE performances (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    title VARCHAR(256) COLLATE case_insensitive NULL,
+    created_by UUID NULL REFERENCES users (id) ON DELETE SET NULL,
+    lyrics_id UUID NULL REFERENCES lyrics (id) ON DELETE SET NULL,
+    stream_time INTEGER NULL CHECK (stream_time >= 0),
     performance_date DATE NOT NULL,
-    stream_number TINYINT UNSIGNED NULL,
-    performance_number SMALLINT UNSIGNED NULL,
+    stream_number SMALLINT NULL CHECK (stream_number >= 0),
+    performance_number SMALLINT NULL CHECK (performance_number >= 0),
     PRIMARY KEY (id),
-    INDEX (performance_date),
-    UNIQUE INDEX (performance_date, stream_number, performance_number),
+    UNIQUE (performance_date, stream_number, performance_number),
     CONSTRAINT performances_stream_position CHECK ((stream_number IS NULL) = (performance_number IS NULL))
-) ENGINE = InnoDB;
+);
+CREATE INDEX ON performances (created_by);
+CREATE INDEX ON performances (lyrics_id);
 
 -- Performance <-> Song (M2M)
-CREATE TABLE IF NOT EXISTS performance_songs (
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    song_id BINARY(16) NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
-    PRIMARY KEY (performance_id, song_id),
-    INDEX (song_id)
-) ENGINE = InnoDB;
+CREATE TABLE performance_songs (
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    song_id UUID NOT NULL REFERENCES songs (id) ON DELETE CASCADE,
+    PRIMARY KEY (performance_id, song_id)
+);
+CREATE INDEX ON performance_songs (song_id);
 
 -- Performance <-> Tag (M2M)
-CREATE TABLE IF NOT EXISTS performance_tags (
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    tag_id BINARY(16) NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+CREATE TABLE performance_tags (
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    tag_id UUID NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
     kind VARCHAR(32) NOT NULL,
-    PRIMARY KEY (performance_id, tag_id),
-    INDEX (tag_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (performance_id, tag_id)
+);
+CREATE INDEX ON performance_tags (tag_id);
 
 -- Performance <-> Singer (M2M)
-CREATE TABLE IF NOT EXISTS performance_singers (
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
-    PRIMARY KEY (performance_id, artist_id),
-    INDEX (artist_id)
-) ENGINE = InnoDB;
+CREATE TABLE performance_singers (
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    artist_id UUID NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+    PRIMARY KEY (performance_id, artist_id)
+);
+CREATE INDEX ON performance_singers (artist_id);
 
 -- Performance <-> Asset/Audio (M2M)
-CREATE TABLE IF NOT EXISTS performance_audios (
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
+CREATE TABLE performance_audios (
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL REFERENCES assets (id),
     kind VARCHAR(32) NOT NULL,
-    PRIMARY KEY (performance_id, asset_id),
-    INDEX (performance_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (performance_id, asset_id)
+);
+CREATE INDEX ON performance_audios (asset_id);
 
 -- Performance <-> Asset/Video (M2M)
-CREATE TABLE IF NOT EXISTS performance_videos (
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
+CREATE TABLE performance_videos (
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL REFERENCES assets (id),
     kind VARCHAR(32) NOT NULL,
-    PRIMARY KEY (performance_id, asset_id),
-    INDEX (performance_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (performance_id, asset_id)
+);
+CREATE INDEX ON performance_videos (asset_id);
 
 -- Performance plays
 -- One row per listening session of a user, counted once counted_at is set.
 -- A performance's play count is the number of its counted rows.
-CREATE TABLE IF NOT EXISTS performance_plays (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    counted_at TIMESTAMP NULL,
-    PRIMARY KEY (id),
-    INDEX (performance_id, counted_at),
-    INDEX (user_id, performance_id, counted_at)
-) ENGINE = InnoDB;
+CREATE TABLE performance_plays (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    counted_at TIMESTAMPTZ NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ON performance_plays (performance_id, counted_at);
+CREATE INDEX ON performance_plays (user_id, performance_id, counted_at);
 
 -- Playlist <-> Performance (M2M, ordered)
-CREATE TABLE IF NOT EXISTS playlist_performances (
-    playlist_id BINARY(16) NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
-    performance_id BINARY(16) NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
-    sort_order INT NOT NULL DEFAULT 0,
-    added_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (playlist_id, performance_id),
-    INDEX (performance_id)
-) ENGINE = InnoDB;
+CREATE TABLE playlist_performances (
+    playlist_id UUID NOT NULL REFERENCES playlists (id) ON DELETE CASCADE,
+    performance_id UUID NOT NULL REFERENCES performances (id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    added_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (playlist_id, performance_id)
+);
+CREATE INDEX ON playlist_performances (performance_id);
 
 -- Soundbites
 --
 -- Stream and soundbite numbers are both NULL for soundbites that did not happen on a stream.
-CREATE TABLE IF NOT EXISTS soundbites (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    created_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
-    title VARCHAR(256) NOT NULL,
-    asset_id BINARY(16) NULL REFERENCES assets (id),
+CREATE TABLE soundbites (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    created_by UUID NULL REFERENCES users (id) ON DELETE SET NULL,
+    title VARCHAR(256) COLLATE case_insensitive NOT NULL,
+    asset_id UUID NULL REFERENCES assets (id),
     soundbite_date DATE NOT NULL,
-    stream_number TINYINT UNSIGNED NULL,
-    soundbite_number SMALLINT UNSIGNED NULL,
+    stream_number SMALLINT NULL CHECK (stream_number >= 0),
+    soundbite_number SMALLINT NULL CHECK (soundbite_number >= 0),
     PRIMARY KEY (id),
-    INDEX (soundbite_date),
-    INDEX (asset_id),
-    UNIQUE INDEX (soundbite_date, stream_number, soundbite_number),
+    UNIQUE (soundbite_date, stream_number, soundbite_number),
     CONSTRAINT soundbites_stream_position CHECK ((stream_number IS NULL) = (soundbite_number IS NULL))
-) ENGINE = InnoDB;
+);
+CREATE INDEX ON soundbites (created_by);
+CREATE INDEX ON soundbites (asset_id);
 
 -- Soundbite <-> Artist (M2M)
 -- The artists a soundbite pertains to.
-CREATE TABLE IF NOT EXISTS soundbite_artists (
-    soundbite_id BINARY(16) NOT NULL REFERENCES soundbites (id) ON DELETE CASCADE,
-    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
-    PRIMARY KEY (soundbite_id, artist_id),
-    INDEX (artist_id)
-) ENGINE = InnoDB;
+CREATE TABLE soundbite_artists (
+    soundbite_id UUID NOT NULL REFERENCES soundbites (id) ON DELETE CASCADE,
+    artist_id UUID NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+    PRIMARY KEY (soundbite_id, artist_id)
+);
+CREATE INDEX ON soundbite_artists (artist_id);
 
 -- Soundbite plays
 -- One row per listening session of a user, counted once counted_at is set.
 -- A soundbite's play count is the number of its counted rows.
-CREATE TABLE IF NOT EXISTS soundbite_plays (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    soundbite_id BINARY(16) NOT NULL REFERENCES soundbites (id) ON DELETE CASCADE,
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    started_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    counted_at TIMESTAMP NULL,
-    PRIMARY KEY (id),
-    INDEX (soundbite_id, counted_at),
-    INDEX (user_id, soundbite_id, counted_at)
-) ENGINE = InnoDB;
+CREATE TABLE soundbite_plays (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    soundbite_id UUID NOT NULL REFERENCES soundbites (id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    counted_at TIMESTAMPTZ NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ON soundbite_plays (soundbite_id, counted_at);
+CREATE INDEX ON soundbite_plays (user_id, soundbite_id, counted_at);
 
 -- Soundbite favorites
-CREATE TABLE IF NOT EXISTS soundbite_favorites (
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    soundbite_id BINARY(16) NOT NULL REFERENCES soundbites (id) ON DELETE CASCADE,
-    PRIMARY KEY (user_id, soundbite_id),
-    INDEX (soundbite_id)
-) ENGINE = InnoDB;
+CREATE TABLE soundbite_favorites (
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    soundbite_id UUID NOT NULL REFERENCES soundbites (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, soundbite_id)
+);
+CREATE INDEX ON soundbite_favorites (soundbite_id);
 
 -- Artworks
 -- media is image, video or external. The original, thumbnail and sample are separate assets.
 -- The thumbnail, sample and size are optional.
-CREATE TABLE IF NOT EXISTS artworks (
-    id BINARY(16) NOT NULL DEFAULT (UNHEX(REPLACE(UUID_V7(), '-', ''))),
-    created_by BINARY(16) NULL REFERENCES users (id) ON DELETE SET NULL,
-    title VARCHAR(256) NULL,
+CREATE TABLE artworks (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    created_by UUID NULL REFERENCES users (id) ON DELETE SET NULL,
+    title VARCHAR(256) COLLATE case_insensitive NULL,
     description TEXT NULL,
     media VARCHAR(16) NOT NULL,
-    asset_id BINARY(16) NOT NULL REFERENCES assets (id),
-    sample_asset_id BINARY(16) NULL REFERENCES assets (id),
-    thumbnail_asset_id BINARY(16) NULL REFERENCES assets (id),
-    width INT UNSIGNED NULL,
-    height INT UNSIGNED NULL,
+    asset_id UUID NOT NULL REFERENCES assets (id),
+    sample_asset_id UUID NULL REFERENCES assets (id),
+    thumbnail_asset_id UUID NULL REFERENCES assets (id),
+    width INTEGER NULL CHECK (width >= 0),
+    height INTEGER NULL CHECK (height >= 0),
     PRIMARY KEY (id),
-    UNIQUE INDEX (asset_id),
-    INDEX (sample_asset_id),
-    INDEX (thumbnail_asset_id)
-) ENGINE = InnoDB;
+    UNIQUE (asset_id)
+);
+CREATE INDEX ON artworks (created_by);
+CREATE INDEX ON artworks (sample_asset_id);
+CREATE INDEX ON artworks (thumbnail_asset_id);
 
 -- Artwork <-> Artist (M2M)
 -- The illustrators of an artwork.
-CREATE TABLE IF NOT EXISTS artwork_artists (
-    artwork_id BINARY(16) NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
-    artist_id BINARY(16) NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
-    PRIMARY KEY (artwork_id, artist_id),
-    INDEX (artist_id)
-) ENGINE = InnoDB;
+CREATE TABLE artwork_artists (
+    artwork_id UUID NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
+    artist_id UUID NOT NULL REFERENCES artists (id) ON DELETE CASCADE,
+    PRIMARY KEY (artwork_id, artist_id)
+);
+CREATE INDEX ON artwork_artists (artist_id);
 
 -- Artwork <-> Tag (M2M)
-CREATE TABLE IF NOT EXISTS artwork_tags (
-    artwork_id BINARY(16) NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
-    tag_id BINARY(16) NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
+CREATE TABLE artwork_tags (
+    artwork_id UUID NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
+    tag_id UUID NOT NULL REFERENCES tags (id) ON DELETE CASCADE,
     kind VARCHAR(32) NOT NULL,
-    PRIMARY KEY (artwork_id, tag_id),
-    INDEX (tag_id)
-) ENGINE = InnoDB;
+    PRIMARY KEY (artwork_id, tag_id)
+);
+CREATE INDEX ON artwork_tags (tag_id);
 
 -- Artwork favorites
-CREATE TABLE IF NOT EXISTS artwork_favorites (
-    user_id BINARY(16) NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-    artwork_id BINARY(16) NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
-    PRIMARY KEY (user_id, artwork_id),
-    INDEX (artwork_id)
-) ENGINE = InnoDB;
+CREATE TABLE artwork_favorites (
+    user_id UUID NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    artwork_id UUID NOT NULL REFERENCES artworks (id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, artwork_id)
+);
+CREATE INDEX ON artwork_favorites (artwork_id);

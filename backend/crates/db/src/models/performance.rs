@@ -19,14 +19,14 @@ pub struct Performance {
     /// Performance specific lyrics override. Falls back to linked song lyrics when `None`.
     pub lyrics_id: Option<Uuid>,
     /// Offset in seconds from the start of the stream.
-    pub stream_time: Option<u32>,
+    pub stream_time: Option<i32>,
     /// Calendar date of the stream.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. `None` when not performed on a stream.
-    pub stream_number: Option<u8>,
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. `None` when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    pub performance_number: Option<i16>,
 }
 
 /// Input for creating a new performance.
@@ -39,14 +39,14 @@ pub struct NewPerformance {
     /// Optional performance-specific lyrics row. Falls back to the song lyrics when absent.
     pub lyrics_id: Option<Uuid>,
     /// Offset in seconds from the start of the stream.
-    pub stream_time: Option<u32>,
+    pub stream_time: Option<i32>,
     /// Calendar date of the stream.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. `None` when not performed on a stream.
-    pub stream_number: Option<u8>,
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. `None` when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    pub performance_number: Option<i16>,
 }
 
 /// Input for replacing a performance's mutable scalar fields.
@@ -58,12 +58,12 @@ pub struct UpdatePerformance {
     /// Optional display title.
     pub title: Option<String>,
     /// Offset in seconds from the start of the stream.
-    pub stream_time: Option<u32>,
+    pub stream_time: Option<i32>,
     /// Calendar date of the stream.
     pub performance_date: NaiveDate,
     /// Stream index within `performance_date`, 1-based. `None` when not performed on a stream.
-    pub stream_number: Option<u8>,
+    pub stream_number: Option<i16>,
     /// Performance index within `performance_date` + `stream_number`, 1-based. `None` when not
     /// performed on a stream.
-    pub performance_number: Option<u16>,
+    pub performance_number: Option<i16>,
 }

@@ -25,7 +25,7 @@ pub struct Asset {
     /// Referenced URL. Non-null for external assets only.
     pub external_url: Option<String>,
     /// Playback length in seconds. `None` when unknown or not audio.
-    pub length: Option<u32>,
+    pub length: Option<i32>,
 }
 
 /// Input for creating an internally hosted asset from an uploaded file.
@@ -41,7 +41,7 @@ pub struct NewInternalAsset {
     /// Absolute filesystem path for the stored file.
     pub internal_path: Option<String>,
     /// Playback length in seconds, when the file is audio of a known length.
-    pub length: Option<u32>,
+    pub length: Option<i32>,
 }
 
 /// Input for creating an externally referenced asset.
@@ -53,5 +53,5 @@ pub struct NewExternalAsset {
     /// The external URL being referenced.
     pub external_url: String,
     /// Playback length in seconds, when the source is audio of a known length.
-    pub length: Option<u32>,
+    pub length: Option<i32>,
 }

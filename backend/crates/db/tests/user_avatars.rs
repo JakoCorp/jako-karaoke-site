@@ -1,10 +1,10 @@
 use db::models::asset::NewInternalAsset;
 use db::models::user::NewUser;
 use db::queries::{assets, user_avatars, users};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool) -> Uuid {
+async fn create_user(pool: &PgPool) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -19,7 +19,7 @@ async fn create_user(pool: &MySqlPool) -> Uuid {
     .id
 }
 
-async fn create_asset(pool: &MySqlPool, hash_char: &str) -> Uuid {
+async fn create_asset(pool: &PgPool, hash_char: &str) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     assets::create_internal(
         &mut conn,
@@ -39,7 +39,7 @@ async fn create_asset(pool: &MySqlPool, hash_char: &str) -> Uuid {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn set_links_and_replaces_avatar(pool: MySqlPool) {
+async fn set_links_and_replaces_avatar(pool: PgPool) {
     let user_id = create_user(&pool).await;
     let first = create_asset(&pool, "a").await;
     let second = create_asset(&pool, "b").await;

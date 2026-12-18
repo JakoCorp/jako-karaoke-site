@@ -1,91 +1,98 @@
+use std::env;
+
+use backup::BackupError;
 use backup::dump::{self, DumpOptions};
-use chrono::{NaiveDate, NaiveDateTime};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
+use url::Url;
 
-type ParentRow = (Vec<u8>, String, Option<String>, NaiveDateTime, u64, bool);
-type ChildRow = (i32, Vec<u8>, Option<Vec<u8>>);
+/// Returns the URL of the test database `pool` is connected to.
+fn database_url(pool: &PgPool) -> String {
+    let mut url = Url::parse(&env::var("DATABASE_URL").unwrap()).unwrap();
+    url.set_path(pool.connect_options().get_database().unwrap());
+    url.into()
+}
 
-async fn parents(pool: &MySqlPool) -> Vec<ParentRow> {
-    sqlx::query_as("SELECT id, name, note, created_at, total, flag FROM parents ORDER BY id")
+async fn parents(pool: &PgPool) -> Vec<String> {
+    sqlx::query_scalar("SELECT row_to_json(p)::TEXT FROM parents p ORDER BY id")
         .fetch_all(pool)
         .await
         .unwrap()
 }
 
-async fn children(pool: &MySqlPool) -> Vec<ChildRow> {
-    sqlx::query_as("SELECT id, parent_id, data FROM children ORDER BY id")
+async fn children(pool: &PgPool) -> Vec<String> {
+    sqlx::query_scalar("SELECT row_to_json(c)::TEXT FROM children c ORDER BY id")
         .fetch_all(pool)
         .await
         .unwrap()
 }
 
-async fn table_count(pool: &MySqlPool, table: &str) -> i64 {
-    sqlx::query_scalar(
-        "SELECT COUNT(*) FROM information_schema.TABLES \
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
-    )
-    .bind(table)
-    .fetch_one(pool)
-    .await
-    .unwrap()
+async fn table_exists(pool: &PgPool, table: &str) -> bool {
+    sqlx::query_scalar("SELECT to_regclass($1) IS NOT NULL")
+        .bind(table)
+        .fetch_one(pool)
+        .await
+        .unwrap()
 }
 
 #[sqlx::test(migrations = false)]
-async fn dump_and_restore_round_trip_every_value(pool: MySqlPool) {
+async fn dump_and_restore_round_trip_every_value(pool: PgPool) {
     sqlx::raw_sql(
         "CREATE TABLE parents (
-            id BINARY(16) NOT NULL PRIMARY KEY,
-            name VARCHAR(64) NOT NULL,
+            id UUID NOT NULL PRIMARY KEY,
+            name TEXT NOT NULL,
             note TEXT NULL,
-            created_at DATETIME NOT NULL,
-            total BIGINT UNSIGNED NOT NULL,
-            flag TINYINT(1) NOT NULL,
-            name_length INT AS (CHAR_LENGTH(name)) VIRTUAL
-        ) ENGINE = InnoDB;
+            created_at TIMESTAMPTZ NOT NULL,
+            total BIGINT NOT NULL,
+            flag BOOLEAN NOT NULL,
+            name_length INTEGER GENERATED ALWAYS AS (char_length(name)) STORED
+        );
         CREATE TABLE children (
-            id INT NOT NULL PRIMARY KEY,
-            parent_id BINARY(16) NOT NULL,
-            data BLOB NULL,
-            CONSTRAINT FOREIGN KEY (parent_id) REFERENCES parents (id)
-        ) ENGINE = InnoDB;
-        CREATE TABLE tokens (token CHAR(64) NOT NULL PRIMARY KEY) ENGINE = InnoDB;
+            id INTEGER NOT NULL PRIMARY KEY,
+            parent_id UUID NOT NULL REFERENCES parents (id),
+            data BYTEA NULL
+        );
+        CREATE TABLE tokens (token VARCHAR(64) NOT NULL PRIMARY KEY);
         INSERT INTO tokens VALUES ('secret');",
     )
     .execute(&pool)
     .await
     .unwrap();
 
-    let created_at = NaiveDate::from_ymd_opt(2026, 11, 17)
-        .unwrap()
-        .and_hms_opt(15, 30, 0)
-        .unwrap();
     let parent_rows = [
         (
-            vec![0u8; 16],
+            "00000000-0000-0000-0000-000000000000",
             "O'Brien \\ \"quoted\"\n\nline 🎤",
             None,
-            u64::MAX,
+            i64::MAX,
             true,
         ),
-        (vec![255u8; 16], "", Some("ノート\r\n"), 0, false),
+        (
+            "ffffffff-ffff-ffff-ffff-ffffffffffff",
+            "",
+            Some("ノート\r\n"),
+            i64::MIN,
+            false,
+        ),
     ];
-    for (id, name, note, total, flag) in &parent_rows {
-        sqlx::query("INSERT INTO parents (id, name, note, created_at, total, flag) VALUES (?, ?, ?, ?, ?, ?)")
-            .bind(id)
-            .bind(name)
-            .bind(note)
-            .bind(created_at)
-            .bind(total)
-            .bind(flag)
-            .execute(&pool)
-            .await
-            .unwrap();
+    for (id, name, note, total, flag) in parent_rows {
+        sqlx::query(
+            "INSERT INTO parents (id, name, note, created_at, total, flag) \
+             VALUES ($1::UUID, $2, $3, '2026-11-17 15:30:00.123456+00', $4, $5)",
+        )
+        .bind(id)
+        .bind(name)
+        .bind(note)
+        .bind(total)
+        .bind(flag)
+        .execute(&pool)
+        .await
+        .unwrap();
     }
     let all_bytes: Vec<u8> = (0..=255).collect();
     for (id, data) in [(1, Some(all_bytes)), (2, None)] {
-        sqlx::query("INSERT INTO children (id, parent_id, data) VALUES (?, ?, ?)")
+        sqlx::query("INSERT INTO children (id, parent_id, data) VALUES ($1, $2::UUID, $3)")
             .bind(id)
-            .bind(vec![0u8; 16])
+            .bind("00000000-0000-0000-0000-000000000000")
             .bind(data)
             .execute(&pool)
             .await
@@ -94,36 +101,38 @@ async fn dump_and_restore_round_trip_every_value(pool: MySqlPool) {
     let parents_before = parents(&pool).await;
     let children_before = children(&pool).await;
 
-    let mut output = Vec::new();
+    let database_url = database_url(&pool);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("database.sql");
     dump::dump(
-        &pool,
+        &database_url,
         &DumpOptions {
             skip_rows: &["tokens"],
         },
-        &mut output,
+        &path,
     )
     .await
     .unwrap();
 
-    sqlx::raw_sql("DROP TABLE children, parents; CREATE TABLE extra (id INT PRIMARY KEY);")
+    sqlx::raw_sql("DROP TABLE children, parents; CREATE TABLE extra (id INTEGER PRIMARY KEY);")
         .execute(&pool)
         .await
         .unwrap();
 
-    dump::restore(&pool, output.as_slice()).await.unwrap();
+    dump::restore(&database_url, &path).await.unwrap();
 
     assert_eq!(parents(&pool).await, parents_before);
     assert_eq!(children(&pool).await, children_before);
-    assert_eq!(table_count(&pool, "extra").await, 0);
-    assert_eq!(table_count(&pool, "tokens").await, 1);
-    let token_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM tokens")
+    assert!(!table_exists(&pool, "extra").await);
+    assert!(table_exists(&pool, "tokens").await);
+    let token_count: i64 = sqlx::query_scalar("SELECT count(*) FROM tokens")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(token_count, 0);
-    let name_length: i32 = sqlx::query_scalar("SELECT name_length FROM parents WHERE total = 0")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(name_length, 0);
+
+    std::fs::write(&path, "CREATE TABLE broken (").unwrap();
+    let failed = dump::restore(&database_url, &path).await;
+    assert!(matches!(failed, Err(BackupError::Command { .. })));
+    assert_eq!(parents(&pool).await, parents_before);
 }

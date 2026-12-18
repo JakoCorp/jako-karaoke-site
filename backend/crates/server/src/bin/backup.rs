@@ -13,7 +13,7 @@ use std::fmt::Display;
 use std::process;
 
 use clap::{Parser, Subcommand};
-use db::MySqlPool;
+use db::PgPool;
 use server::backups::{self, BackupKind, RestoreOptions};
 use server::config::Config;
 
@@ -133,7 +133,7 @@ async fn restore(config: &Config, backup: &str, confirmed: bool, safety_backup: 
     println!("done: start the server to apply any newer migrations");
 }
 
-async fn connect(config: &Config) -> MySqlPool {
+async fn connect(config: &Config) -> PgPool {
     db::connect_existing(&config.database_url)
         .await
         .unwrap_or_else(|error| fail(format!("failed to connect to database: {error}")))

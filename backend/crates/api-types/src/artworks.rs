@@ -92,9 +92,11 @@ pub struct ArtworkSummary {
     pub title: Option<String>,
     pub media: ArtworkMedia,
     /// Width in pixels as displayed, true size for images only. Absent when unknown.
-    pub width: Option<u32>,
+    #[schema(minimum = 0)]
+    pub width: Option<i32>,
     /// Height in pixels as displayed, true size for images only. Absent when unknown.
-    pub height: Option<u32>,
+    #[schema(minimum = 0)]
+    pub height: Option<i32>,
     /// URL of the thumbnail, if there is one.
     pub thumbnail_url: Option<String>,
 }
@@ -110,9 +112,11 @@ pub struct ArtworkResponse {
     pub description: Option<String>,
     pub media: ArtworkMedia,
     /// Width in pixels as displayed, true size for images only. Absent when unknown.
-    pub width: Option<u32>,
+    #[schema(minimum = 0)]
+    pub width: Option<i32>,
     /// Height in pixels as displayed, true size for images only. Absent when unknown.
-    pub height: Option<u32>,
+    #[schema(minimum = 0)]
+    pub height: Option<i32>,
     /// The uploaded image or video, or the linked video. Its `source_url` is the link to the
     /// original post.
     pub original: AssetInfo,
@@ -124,7 +128,8 @@ pub struct ArtworkResponse {
     /// Illustrators and tags of this artwork, by field.
     pub tags: Vec<ArtworkTagGroup>,
     /// Number of users who marked this artwork as a favorite.
-    pub favorite_count: u64,
+    #[schema(minimum = 0)]
+    pub favorite_count: i64,
 }
 
 /// An illustrator or tag with the number of artworks that have it.
@@ -135,7 +140,8 @@ pub struct ArtworkTagCount {
     /// Display name.
     pub name: String,
     /// Number of artworks that have it.
-    pub count: u64,
+    #[schema(minimum = 0)]
+    pub count: i64,
 }
 
 /// The illustrators or tags of one filter field.

@@ -46,7 +46,7 @@ pub(crate) fn playlist_response(playlist: Playlist) -> Result<PlaylistResponse, 
         kind,
         is_public: playlist.is_public,
         created_by: playlist.created_by,
-        performance_count: playlist.performance_count as u64,
+        performance_count: playlist.performance_count,
     })
 }
 
@@ -64,7 +64,7 @@ pub(crate) fn playlist_entry(
 /// Wraps a [`PerformanceSummary`] with one user's play metadata.
 pub(crate) fn user_performance_play_entry(
     performance: api_types::performances::PerformanceSummary,
-    user_play_count: u64,
+    user_play_count: i64,
     last_played_at: DateTime<Utc>,
 ) -> UserPerformancePlayEntry {
     UserPerformancePlayEntry {
@@ -161,7 +161,7 @@ pub(crate) fn artwork_response(
     artwork: Artwork,
     assets: ArtworkAssets,
     tags: Vec<ArtworkTagGroup>,
-    favorite_count: u64,
+    favorite_count: i64,
 ) -> Result<ArtworkResponse, ApiError> {
     Ok(ArtworkResponse {
         media: artwork_media(&artwork)?,
@@ -216,7 +216,7 @@ pub(crate) fn soundbite_response(
     soundbite: Soundbite,
     artists: Vec<Artist>,
     asset: Option<Asset>,
-    play_count: u64,
+    play_count: i64,
 ) -> SoundbiteResponse {
     SoundbiteResponse {
         id: soundbite.id,

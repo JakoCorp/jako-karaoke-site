@@ -131,7 +131,7 @@ pub(crate) async fn callback(
         .await
         .map_err(|e| ApiError::Internal(e.to_string()))?;
 
-    let discord_id: u64 = discord_user
+    let discord_id: i64 = discord_user
         .id
         .parse()
         .map_err(|_| ApiError::Internal("invalid Discord user ID".to_string()))?;

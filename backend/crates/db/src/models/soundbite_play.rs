@@ -31,7 +31,7 @@ pub struct SoundbitePlayProgress {
 pub struct SoundbitePlayerRow {
     pub user_id: Uuid,
     pub username: String,
-    pub play_count: u64,
+    pub play_count: i64,
     pub last_played_at: DateTime<Utc>,
 }
 
@@ -40,6 +40,6 @@ pub struct SoundbitePlayerRow {
 pub struct UserSoundbitePlayRow {
     #[sqlx(flatten)]
     pub soundbite: Soundbite,
-    pub user_play_count: u64,
+    pub user_play_count: i64,
     pub last_played_at: DateTime<Utc>,
 }

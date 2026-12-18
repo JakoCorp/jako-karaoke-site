@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 
 use crate::Result;
 
@@ -43,20 +43,18 @@ pub struct MigrationRecord {
 /// # Errors
 ///
 /// Returns [`crate::BackupError::Sqlx`] if a query fails.
-pub async fn applied_migrations(pool: &MySqlPool) -> Result<Vec<MigrationRecord>> {
-    let exists = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM information_schema.TABLES \
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '_sqlx_migrations'",
-    )
-    .fetch_one(pool)
-    .await?;
-    if exists == 0 {
+pub async fn applied_migrations(pool: &PgPool) -> Result<Vec<MigrationRecord>> {
+    let exists =
+        sqlx::query_scalar::<_, bool>("SELECT to_regclass('_sqlx_migrations') IS NOT NULL")
+            .fetch_one(pool)
+            .await?;
+    if !exists {
         return Ok(Vec::new());
     }
 
     let rows = sqlx::query_as::<_, (i64, String)>(
-        "SELECT version, LOWER(HEX(checksum)) FROM _sqlx_migrations \
-         WHERE success = 1 ORDER BY version",
+        "SELECT version, encode(checksum, 'hex') FROM _sqlx_migrations \
+         WHERE success ORDER BY version",
     )
     .fetch_all(pool)
     .await?;

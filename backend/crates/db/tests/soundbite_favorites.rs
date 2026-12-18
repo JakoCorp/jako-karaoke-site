@@ -4,10 +4,10 @@ use db::models::user::{NewUser, User};
 use db::queries::soundbites::{SortKey, SoundbiteFilter};
 use db::queries::{soundbite_favorites, soundbites, users};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool, username: &str) -> User {
+async fn create_user(pool: &PgPool, username: &str) -> User {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -21,7 +21,7 @@ async fn create_user(pool: &MySqlPool, username: &str) -> User {
     .unwrap()
 }
 
-async fn create_soundbite(pool: &MySqlPool, title: &str) -> Soundbite {
+async fn create_soundbite(pool: &PgPool, title: &str) -> Soundbite {
     let mut conn = pool.acquire().await.unwrap();
     soundbites::create(
         &mut conn,
@@ -42,7 +42,7 @@ fn sorted(mut ids: Vec<Uuid>) -> Vec<Uuid> {
     ids
 }
 
-async fn favorite_search(pool: &MySqlPool, filter: SoundbiteFilter<'_>) -> (Vec<Uuid>, u64) {
+async fn favorite_search(pool: &PgPool, filter: SoundbiteFilter<'_>) -> (Vec<Uuid>, i64) {
     let found = soundbites::search(
         pool,
         filter,
@@ -61,7 +61,7 @@ async fn favorite_search(pool: &MySqlPool, filter: SoundbiteFilter<'_>) -> (Vec<
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn favorite_lifecycle_and_filter(pool: MySqlPool) {
+async fn favorite_lifecycle_and_filter(pool: PgPool) {
     let user_a = create_user(&pool, "user_a").await;
     let user_b = create_user(&pool, "user_b").await;
     let soundbite_a = create_soundbite(&pool, "soundbite_a").await;

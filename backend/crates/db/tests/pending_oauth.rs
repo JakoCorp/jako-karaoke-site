@@ -1,9 +1,9 @@
 use chrono::{Duration, Utc};
 use db::queries::pending_oauth;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn pending_record_roundtrip(pool: MySqlPool) {
+async fn pending_record_roundtrip(pool: PgPool) {
     let expires_at = Utc::now() + Duration::minutes(15);
     pending_oauth::create(
         &pool,
@@ -32,7 +32,7 @@ async fn pending_record_roundtrip(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn expired_record_is_hidden(pool: MySqlPool) {
+async fn expired_record_is_hidden(pool: PgPool) {
     let expires_at = Utc::now() - Duration::seconds(1);
     pending_oauth::create(
         &pool,

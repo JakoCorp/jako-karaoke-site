@@ -10,11 +10,11 @@ pub enum SortDirection {
 }
 
 impl SortDirection {
-    /// Returns the SQL keyword for this direction.
+    /// Returns the SQL keywords for this direction, sorting `NULL` as the smallest value.
     pub(crate) fn as_sql(self) -> &'static str {
         match self {
-            Self::Asc => "ASC",
-            Self::Desc => "DESC",
+            Self::Asc => "ASC NULLS FIRST",
+            Self::Desc => "DESC NULLS LAST",
         }
     }
 }

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use db::MySqlPool;
+use db::PgPool;
 use oauth2::{EndpointNotSet, EndpointSet, basic::BasicClient};
 
 use crate::config::Config;
@@ -18,7 +18,7 @@ pub(crate) type OAuthClient =
 /// resources are wrapped in [`Arc`] to keep cloning cheap.
 #[derive(Clone)]
 pub struct AppState {
-    pub pool: MySqlPool,
+    pub pool: PgPool,
     pub store: FileStore,
     pub config: Config,
     pub twitch_oauth: Arc<OAuthClient>,

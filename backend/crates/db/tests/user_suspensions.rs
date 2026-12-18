@@ -1,9 +1,9 @@
 use db::models::user::NewUser;
 use db::queries::{user_suspensions, users};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool, username: &str) -> Uuid {
+async fn create_user(pool: &PgPool, username: &str) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -19,7 +19,7 @@ async fn create_user(pool: &MySqlPool, username: &str) -> Uuid {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn suspensions_record_who_and_why_and_outlive_lifting(pool: MySqlPool) {
+async fn suspensions_record_who_and_why_and_outlive_lifting(pool: PgPool) {
     let target = create_user(&pool, "target").await;
     let admin = create_user(&pool, "admin_a").await;
     let other_admin = create_user(&pool, "admin_b").await;
@@ -60,7 +60,7 @@ async fn suspensions_record_who_and_why_and_outlive_lifting(pool: MySqlPool) {
     assert_eq!(rows[0].lifted_by, Some(other_admin));
     assert_eq!(rows[0].lifted_by_username.as_deref(), Some("admin_b"));
 
-    sqlx::query("UPDATE user_suspensions SET suspended_at = suspended_at - INTERVAL 1 DAY")
+    sqlx::query("UPDATE user_suspensions SET suspended_at = suspended_at - INTERVAL '1 day'")
         .execute(&pool)
         .await
         .unwrap();

@@ -10,10 +10,9 @@ use backup::dump::{self, DumpOptions};
 use backup::manifest::{self, FORMAT_VERSION};
 use backup::{Manifest, archive};
 use chrono::{DateTime, Utc};
-use db::{MySqlPool, error::DbError, queries};
+use db::{PgPool, error::DbError, queries};
 use thiserror::Error;
-use tokio::fs::{self, File};
-use tokio::io::{BufReader, BufWriter};
+use tokio::fs;
 
 use crate::config::Config;
 
@@ -99,7 +98,7 @@ pub struct RestoreReport {
 ///
 /// Returns [`BackupError::Invalid`] if the backup directory is inside the storage directory,
 /// and other variants if the dump or the archive fails.
-pub async fn create(config: &Config, pool: &MySqlPool, kind: BackupKind) -> Result<PathBuf> {
+pub async fn create(config: &Config, pool: &PgPool, kind: BackupKind) -> Result<PathBuf> {
     let backup_dir = PathBuf::from(&config.backup_path);
     if std::path::absolute(&backup_dir)?.starts_with(std::path::absolute(&config.storage_path)?) {
         return Err(BackupError::Invalid(
@@ -215,11 +214,11 @@ pub async fn inspect(archive_path: &Path) -> Result<Manifest> {
 ///
 /// # Errors
 ///
-/// Returns the errors of [`inspect`] before anything is changed. Other errors can leave a
-/// partial restore, in which case the safety backup holds the previous state.
+/// Returns the errors of [`inspect`] before anything is changed. A failure while replacing stored
+/// files can leave a partial restore.
 pub async fn restore(
     config: &Config,
-    pool: &MySqlPool,
+    pool: &PgPool,
     archive_path: &Path,
     options: &RestoreOptions,
 ) -> Result<RestoreReport> {
@@ -230,7 +229,7 @@ pub async fn restore(
         None
     };
 
-    restore_database(config, pool, archive_path).await?;
+    restore_database(config, archive_path).await?;
     restore_storage(config, archive_path).await?;
 
     let rebased = !same_location(&manifest.storage_base_url, &config.storage_base_url)
@@ -262,18 +261,17 @@ pub async fn restore(
 
 async fn write_backup(
     config: &Config,
-    pool: &MySqlPool,
+    pool: &PgPool,
     created_at: DateTime<Utc>,
     dest: &Path,
     database_sql: &Path,
 ) -> Result<()> {
-    let mut writer = BufWriter::new(File::create(database_sql).await?);
     dump::dump(
-        pool,
+        &config.database_url,
         &DumpOptions {
             skip_rows: SCHEMA_ONLY_TABLES,
         },
-        &mut writer,
+        database_sql,
     )
     .await?;
 
@@ -293,24 +291,23 @@ async fn write_backup(
     Ok(())
 }
 
-async fn restore_database(config: &Config, pool: &MySqlPool, archive_path: &Path) -> Result<()> {
+async fn restore_database(config: &Config, archive_path: &Path) -> Result<()> {
     fs::create_dir_all(&config.backup_path).await?;
     let database_sql = Path::new(&config.backup_path).join(format!(
         ".restore-{}.sql",
         Utc::now().format(TIMESTAMP_FORMAT)
     ));
 
-    let result = load_database(pool, archive_path, &database_sql).await;
+    let result = load_database(&config.database_url, archive_path, &database_sql).await;
     let _ = fs::remove_file(&database_sql).await;
     result
 }
 
-async fn load_database(pool: &MySqlPool, archive_path: &Path, database_sql: &Path) -> Result<()> {
+async fn load_database(database_url: &str, archive_path: &Path, database_sql: &Path) -> Result<()> {
     let source = archive_path.to_path_buf();
     let dest = database_sql.to_path_buf();
     blocking(move || archive::extract_database(&source, &dest)).await?;
-    let reader = BufReader::new(File::open(database_sql).await?);
-    dump::restore(pool, reader).await?;
+    dump::restore(database_url, database_sql).await?;
     Ok(())
 }
 

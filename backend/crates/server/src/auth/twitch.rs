@@ -139,7 +139,7 @@ pub(crate) async fn callback(
         .into_iter()
         .next()
         .ok_or_else(|| ApiError::Internal("no user data from Twitch".to_string()))?;
-    let twitch_id: u64 = twitch_user
+    let twitch_id: i64 = twitch_user
         .id
         .parse()
         .map_err(|_| ApiError::Internal("invalid Twitch user ID".to_string()))?;
