@@ -46,7 +46,7 @@ No Rust or OAuth credentials required. Docker provides the database and backend.
 2. Seed the database (first time or after `docker compose -f compose.dev.yaml down -v` to reset)
 
     ```bash
-    docker compose -f compose.dev.yaml exec -T db mariadb -u root -ppassword jako < dev/seed.sql
+    docker compose -f compose.dev.yaml exec -T db psql -U postgres -d jako -v ON_ERROR_STOP=1 < dev/seed.sql
     ```
 
 3. Start the frontend dev server

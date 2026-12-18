@@ -9,7 +9,7 @@ Configuration is read from environment variables at startup. For local developme
 | Variable | Description |
 | --- | --- |
 | `PORT` | Port to listen on. Defaults to `3000`. |
-| `DATABASE_URL` | MariaDB connection string (e.g. `mysql://user:pass@host/dbname`) |
+| `DATABASE_URL` | PostgreSQL connection string (e.g. `postgres://user:pass@host/dbname`) |
 | `STORAGE_PATH` | Absolute path where uploaded media files are stored on disk |
 | `STORAGE_BASE_URL` | Public base HTTP/HTTPS URL that maps to `STORAGE_PATH` |
 | `BACKUP_PATH` | Directory where the `backup` command writes archives. Defaults to `backups`. Must not be inside `STORAGE_PATH`. |
@@ -29,7 +29,25 @@ Configuration is read from environment variables at startup. For local developme
 
 ## Database
 
-MariaDB is used for this backend. Migration files live in `crates/db/migrations/` and are applied automatically on startup.
+The backend uses PostgreSQL 19. Migrations live in `crates/db/migrations/` and run automatically on startup. Names and titles must be unique regardless of case. Text search ignores both case and accents.
+
+One way to run it locally is through a Docker container:
+
+```bash
+docker run -d --name postgres \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=jako \
+  -e POSTGRES_INITDB_ARGS="--locale-provider=builtin --builtin-locale=C.UTF-8" \
+  -p 5432:5432 \
+  -v jako_postgres:/var/lib/postgresql \
+  postgres:19.0-trixie
+```
+
+Then set `DATABASE_URL` to `postgres://postgres:password@127.0.0.1:5432/jako`.
+
+## PostgreSQL client tools
+
+Backups need the PostgreSQL client tools (`pg_dump` and `psql`), at the same major version as the server or newer. The Docker image includes them. Otherwise, install them yourself, for example from the [PostgreSQL apt repository](https://www.postgresql.org/download/linux/debian/). The `backup` crate and server backup tests need them too.
 
 ## FFmpeg
 
@@ -80,7 +98,7 @@ For further information or if it has changed, [see their documentation](https://
 | `server` | Axum HTTP server, route handlers, auth, and middleware |
 | `db` | Database models, queries, and migrations |
 | `api-types` | Shared request and response types |
-| `backup` | Logical MariaDB dump and zip archive format used by backups |
+| `backup` | PostgreSQL dump and restore, and the zip archive format used by backups |
 | `imaging` | WebP thumbnail and sample renditions of uploaded images |
 | `video` | Still frames of videos, taken with FFmpeg |
 
