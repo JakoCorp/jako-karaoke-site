@@ -12,8 +12,8 @@ use uuid::Uuid;
 pub struct User {
     pub id: Uuid,
     pub username: String,
-    pub twitch_id: Option<u64>,
-    pub discord_id: Option<u64>,
+    pub twitch_id: Option<i64>,
+    pub discord_id: Option<i64>,
     pub username_changed_at: Option<DateTime<Utc>>,
     pub suspended_at: Option<DateTime<Utc>>,
 }
@@ -22,8 +22,8 @@ pub struct User {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NewUser {
     pub username: String,
-    pub twitch_id: Option<u64>,
-    pub discord_id: Option<u64>,
+    pub twitch_id: Option<i64>,
+    pub discord_id: Option<i64>,
 }
 
 /// A minimal user projection used for search results.

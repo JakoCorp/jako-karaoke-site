@@ -2,10 +2,10 @@ use db::models::artwork::{Artwork, NewArtwork};
 use db::models::asset::NewInternalAsset;
 use db::models::user::{NewUser, User};
 use db::queries::{artwork_favorites, artworks, assets, users};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool, username: &str) -> User {
+async fn create_user(pool: &PgPool, username: &str) -> User {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -19,7 +19,7 @@ async fn create_user(pool: &MySqlPool, username: &str) -> User {
     .unwrap()
 }
 
-async fn create_artwork(pool: &MySqlPool, name: &str) -> Artwork {
+async fn create_artwork(pool: &PgPool, name: &str) -> Artwork {
     let mut conn = pool.acquire().await.unwrap();
     let mut asset_ids = Vec::new();
     for variant in ["original", "thumbnail"] {
@@ -62,7 +62,7 @@ fn sorted(mut ids: Vec<Uuid>) -> Vec<Uuid> {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn favorite_lifecycle_and_counts(pool: MySqlPool) {
+async fn favorite_lifecycle_and_counts(pool: PgPool) {
     let user_a = create_user(&pool, "user_a").await;
     let user_b = create_user(&pool, "user_b").await;
     let artwork_a = create_artwork(&pool, "artwork_a").await;

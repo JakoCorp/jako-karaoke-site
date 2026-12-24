@@ -1,3 +1,4 @@
+use std::env;
 use std::path::PathBuf;
 
 use backup::Manifest;
@@ -7,7 +8,15 @@ use chrono::{DateTime, TimeDelta, Utc};
 use db::models::asset::NewInternalAsset;
 use db::queries::assets;
 use server::backups::{BackupEntry, BackupKind};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
+use url::Url;
+
+/// Returns the URL of the test database `pool` is connected to.
+fn database_url(pool: &PgPool) -> String {
+    let mut url = Url::parse(&env::var("DATABASE_URL").unwrap()).unwrap();
+    url.set_path(pool.connect_options().get_database().unwrap());
+    url.into()
+}
 
 fn internal_asset(hash_char: &str) -> NewInternalAsset {
     NewInternalAsset {
@@ -51,7 +60,7 @@ fn scheduled_backups_expire_after_the_cutoff() {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn application_schema_round_trips_through_a_dump(pool: MySqlPool) {
+async fn application_schema_round_trips_through_a_dump(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let asset = assets::create_internal(&mut conn, &internal_asset("a"))
         .await
@@ -60,11 +69,13 @@ async fn application_schema_round_trips_through_a_dump(pool: MySqlPool) {
     let migrations = manifest::applied_migrations(&pool).await.unwrap();
     assert!(!migrations.is_empty());
 
-    let mut output = Vec::new();
-    dump::dump(&pool, &DumpOptions::default(), &mut output)
+    let database_url = database_url(&pool);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("database.sql");
+    dump::dump(&database_url, &DumpOptions::default(), &path)
         .await
         .unwrap();
-    dump::restore(&pool, output.as_slice()).await.unwrap();
+    dump::restore(&database_url, &path).await.unwrap();
 
     assert_eq!(
         manifest::applied_migrations(&pool).await.unwrap(),

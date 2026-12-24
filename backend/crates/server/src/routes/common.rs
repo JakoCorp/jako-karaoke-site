@@ -32,20 +32,36 @@ pub(crate) fn validate_title(title: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// Rejects a stream number without a position number, or the reverse.
+/// Rejects a negative stream or position number, and a stream number without a position number
+/// or the reverse.
 ///
 /// `number_field` is the API name of the position number, used in the error message.
 pub(crate) fn validate_stream_position(
-    stream_number: Option<u8>,
-    number: Option<u16>,
+    stream_number: Option<i16>,
+    number: Option<i16>,
     number_field: &str,
 ) -> Result<(), ApiError> {
-    if stream_number.is_some() == number.is_some() {
-        return Ok(());
+    if stream_number.is_some_and(i16::is_negative) || number.is_some_and(i16::is_negative) {
+        return Err(ApiError::BadRequest(format!(
+            "stream_number and {number_field} must not be negative"
+        )));
     }
-    Err(ApiError::BadRequest(format!(
-        "stream_number and {number_field} must be provided together"
-    )))
+    if stream_number.is_some() != number.is_some() {
+        return Err(ApiError::BadRequest(format!(
+            "stream_number and {number_field} must be provided together"
+        )));
+    }
+    Ok(())
+}
+
+/// Rejects a negative offset from the start of the stream.
+pub(crate) fn validate_stream_time(stream_time: Option<i32>) -> Result<(), ApiError> {
+    if stream_time.is_some_and(i32::is_negative) {
+        return Err(ApiError::BadRequest(
+            "stream_time must not be negative".to_string(),
+        ));
+    }
+    Ok(())
 }
 
 /// Sort direction for list endpoints.

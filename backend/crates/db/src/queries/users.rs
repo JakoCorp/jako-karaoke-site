@@ -1,6 +1,6 @@
 //! Query functions for the `users` table.
 
-use sqlx::{Executor, MySql, MySqlConnection, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -18,13 +18,13 @@ macro_rules! user_columns {
 
 /// Fetches a user by primary key.
 pub async fn get_by_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
 ) -> Result<Option<User>> {
     sqlx::query_as::<_, User>(concat!(
         "SELECT ",
         user_columns!(),
-        " FROM users WHERE id = ?"
+        " FROM users WHERE id = $1"
     ))
     .bind(id)
     .fetch_optional(executor)
@@ -33,11 +33,11 @@ pub async fn get_by_id(
 }
 
 /// Fetches a user by primary key and locks the row until the transaction ends.
-pub async fn get_by_id_for_update(conn: &mut MySqlConnection, id: Uuid) -> Result<Option<User>> {
+pub async fn get_by_id_for_update(conn: &mut PgConnection, id: Uuid) -> Result<Option<User>> {
     sqlx::query_as::<_, User>(concat!(
         "SELECT ",
         user_columns!(),
-        " FROM users WHERE id = ? FOR UPDATE"
+        " FROM users WHERE id = $1 FOR UPDATE"
     ))
     .bind(id)
     .fetch_optional(conn)
@@ -47,13 +47,13 @@ pub async fn get_by_id_for_update(conn: &mut MySqlConnection, id: Uuid) -> Resul
 
 /// Fetches a user by Twitch provider ID.
 pub async fn get_by_twitch_id(
-    executor: impl Executor<'_, Database = MySql>,
-    twitch_id: u64,
+    executor: impl Executor<'_, Database = Postgres>,
+    twitch_id: i64,
 ) -> Result<Option<User>> {
     sqlx::query_as::<_, User>(concat!(
         "SELECT ",
         user_columns!(),
-        " FROM users WHERE twitch_id = ?"
+        " FROM users WHERE twitch_id = $1"
     ))
     .bind(twitch_id)
     .fetch_optional(executor)
@@ -63,13 +63,13 @@ pub async fn get_by_twitch_id(
 
 /// Fetches a user by Discord provider ID.
 pub async fn get_by_discord_id(
-    executor: impl Executor<'_, Database = MySql>,
-    discord_id: u64,
+    executor: impl Executor<'_, Database = Postgres>,
+    discord_id: i64,
 ) -> Result<Option<User>> {
     sqlx::query_as::<_, User>(concat!(
         "SELECT ",
         user_columns!(),
-        " FROM users WHERE discord_id = ?"
+        " FROM users WHERE discord_id = $1"
     ))
     .bind(discord_id)
     .fetch_optional(executor)
@@ -79,13 +79,13 @@ pub async fn get_by_discord_id(
 
 /// Fetches a user by username (case insensitive via DB collation).
 pub async fn get_by_username(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     username: &str,
 ) -> Result<Option<User>> {
     sqlx::query_as::<_, User>(concat!(
         "SELECT ",
         user_columns!(),
-        " FROM users WHERE username = ?"
+        " FROM users WHERE username = $1"
     ))
     .bind(username)
     .fetch_optional(executor)
@@ -94,7 +94,7 @@ pub async fn get_by_username(
 }
 
 /// Appends the `WHERE` clause for the optional query, binding its values. Appends nothing for `None`.
-fn push_filters(builder: &mut QueryBuilder<MySql>, q: Option<&str>) {
+fn push_filters(builder: &mut QueryBuilder<Postgres>, q: Option<&str>) {
     let mut conditions = WhereClause::new(builder);
 
     if let Some(q) = q {
@@ -108,10 +108,10 @@ fn push_filters(builder: &mut QueryBuilder<MySql>, q: Option<&str>) {
 /// Returns a page of users ordered by username.
 ///
 /// When `q` is `None`, all users are returned. When `q` is `Some`, results are filtered by a
-/// case-insensitive substring match against the username, or by an exact match when `q` is the
-/// user id.
+/// case and accent insensitive substring match against the username, or by an exact match when
+/// `q` is the user id.
 pub async fn search(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     q: Option<&str>,
     limit: u32,
     offset: u32,
@@ -120,9 +120,9 @@ pub async fn search(
     push_filters(&mut builder, q);
     builder
         .push(" ORDER BY username LIMIT ")
-        .push_bind(limit)
+        .push_bind(i64::from(limit))
         .push(" OFFSET ")
-        .push_bind(offset);
+        .push_bind(i64::from(offset));
 
     builder
         .build_query_as::<UserSummary>()
@@ -133,17 +133,16 @@ pub async fn search(
 
 /// Returns the total number of users matching the optional query.
 pub async fn search_count(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     q: Option<&str>,
-) -> Result<u64> {
-    let mut builder = QueryBuilder::new("SELECT COUNT(*) FROM users");
+) -> Result<i64> {
+    let mut builder = QueryBuilder::new("SELECT count(*) FROM users");
     push_filters(&mut builder, q);
 
     builder
         .build_query_scalar::<i64>()
         .fetch_one(executor)
         .await
-        .map(|n| n as u64)
         .map_err(DbError::from)
 }
 
@@ -152,9 +151,9 @@ pub async fn search_count(
 /// # Errors
 ///
 /// Returns [`DbError::Conflict`] if the username is already taken.
-pub async fn create(conn: &mut MySqlConnection, new: &NewUser) -> Result<User> {
+pub async fn create(conn: &mut PgConnection, new: &NewUser) -> Result<User> {
     let result = sqlx::query_as::<_, User>(concat!(
-        "INSERT INTO users (username, twitch_id, discord_id) VALUES (?, ?, ?) RETURNING ",
+        "INSERT INTO users (username, twitch_id, discord_id) VALUES ($1, $2, $3) RETURNING ",
         user_columns!()
     ))
     .bind(&new.username)
@@ -176,17 +175,18 @@ pub async fn create(conn: &mut MySqlConnection, new: &NewUser) -> Result<User> {
 ///
 /// Returns [`DbError::Conflict`] if the username is already taken, and
 /// [`DbError::NotFound`] if the user does not exist.
-pub async fn update_username(conn: &mut MySqlConnection, id: Uuid, username: &str) -> Result<User> {
-    let result = sqlx::query(
-        "UPDATE users SET username = ?, username_changed_at = UTC_TIMESTAMP() WHERE id = ?",
-    )
+pub async fn update_username(conn: &mut PgConnection, id: Uuid, username: &str) -> Result<User> {
+    let result = sqlx::query_as::<_, User>(concat!(
+        "UPDATE users SET username = $1, username_changed_at = now() WHERE id = $2 RETURNING ",
+        user_columns!()
+    ))
     .bind(username)
     .bind(id)
-    .execute(&mut *conn)
+    .fetch_optional(conn)
     .await;
 
     match result {
-        Ok(_) => get_by_id(&mut *conn, id).await?.ok_or(DbError::NotFound),
+        Ok(user) => user.ok_or(DbError::NotFound),
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Err(DbError::Conflict),
         Err(e) => Err(DbError::Sqlx(e)),
     }
@@ -198,14 +198,15 @@ pub async fn update_username(conn: &mut MySqlConnection, id: Uuid, username: &st
 /// # Errors
 ///
 /// Returns [`DbError::NotFound`] if the user does not exist.
-pub async fn suspend(conn: &mut MySqlConnection, id: Uuid) -> Result<User> {
-    sqlx::query(
-        "UPDATE users SET suspended_at = COALESCE(suspended_at, UTC_TIMESTAMP()) WHERE id = ?",
-    )
+pub async fn suspend(conn: &mut PgConnection, id: Uuid) -> Result<User> {
+    sqlx::query_as::<_, User>(concat!(
+        "UPDATE users SET suspended_at = coalesce(suspended_at, now()) WHERE id = $1 RETURNING ",
+        user_columns!()
+    ))
     .bind(id)
-    .execute(&mut *conn)
-    .await?;
-    get_by_id(&mut *conn, id).await?.ok_or(DbError::NotFound)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(DbError::NotFound)
 }
 
 /// Lifts a user's suspension and returns the updated row.
@@ -213,17 +214,20 @@ pub async fn suspend(conn: &mut MySqlConnection, id: Uuid) -> Result<User> {
 /// # Errors
 ///
 /// Returns [`DbError::NotFound`] if the user does not exist.
-pub async fn unsuspend(conn: &mut MySqlConnection, id: Uuid) -> Result<User> {
-    sqlx::query("UPDATE users SET suspended_at = NULL WHERE id = ?")
-        .bind(id)
-        .execute(&mut *conn)
-        .await?;
-    get_by_id(&mut *conn, id).await?.ok_or(DbError::NotFound)
+pub async fn unsuspend(conn: &mut PgConnection, id: Uuid) -> Result<User> {
+    sqlx::query_as::<_, User>(concat!(
+        "UPDATE users SET suspended_at = NULL WHERE id = $1 RETURNING ",
+        user_columns!()
+    ))
+    .bind(id)
+    .fetch_optional(conn)
+    .await?
+    .ok_or(DbError::NotFound)
 }
 
 /// Deletes a user by ID. Returns `true` if a row was deleted.
-pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> Result<bool> {
-    sqlx::query("DELETE FROM users WHERE id = ?")
+pub async fn delete(executor: impl Executor<'_, Database = Postgres>, id: Uuid) -> Result<bool> {
+    sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(id)
         .execute(executor)
         .await

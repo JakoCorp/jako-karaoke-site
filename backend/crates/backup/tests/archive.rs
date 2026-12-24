@@ -41,7 +41,7 @@ fn archive_round_trips_manifest_database_and_storage() {
         write_file(&storage.join(relative), contents);
     }
     let database_sql = dir.path().join("database.sql");
-    fs::write(&database_sql, "SET NAMES utf8mb4;\n\n").unwrap();
+    fs::write(&database_sql, "SET client_encoding = 'UTF8';\n").unwrap();
     let dest = dir.path().join("backup.zip");
 
     let written = archive::write(&dest, manifest(), &database_sql, &storage).unwrap();

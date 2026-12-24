@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
-use sqlx::{Executor, MySql, MySqlConnection, QueryBuilder};
+use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::DbError;
@@ -17,7 +17,7 @@ use crate::models::song::Song;
 use crate::models::tag::TagWithKind;
 use crate::queries::performance_audios::PRIMARY_LENGTH_EXPR;
 use crate::queries::performance_plays::PLAY_COUNT_EXPR;
-use crate::search::{WhereClause, like_pattern, push_text_or_id};
+use crate::search::{WhereClause, push_like, push_text_or_id};
 use crate::sort::SortDirection;
 
 type Result<T> = std::result::Result<T, DbError>;
@@ -32,13 +32,13 @@ macro_rules! performance_columns {
 
 /// Fetches a performance by ID.
 pub async fn get_by_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
 ) -> Result<Option<Performance>> {
     sqlx::query_as::<_, Performance>(concat!(
         "SELECT ",
         performance_columns!(),
-        " FROM performances WHERE id = ?"
+        " FROM performances WHERE id = $1"
     ))
     .bind(id)
     .fetch_optional(executor)
@@ -46,11 +46,21 @@ pub async fn get_by_id(
     .map_err(DbError::from)
 }
 
+/// Locks a performance row until the transaction ends. Returns `false` if the ID does not exist.
+pub async fn lock(conn: &mut PgConnection, id: Uuid) -> Result<bool> {
+    sqlx::query("SELECT 1 FROM performances WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_optional(conn)
+        .await
+        .map(|row| row.is_some())
+        .map_err(DbError::from)
+}
+
 /// Filters applied by [`search`] and [`search_count`]. Every set field must match.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PerformanceFilter<'a> {
-    /// Case insensitive substring matched against the performance title, any linked song title
-    /// and any linked singer name, or the performance id matched exactly.
+    /// Case and accent insensitive substring matched against the performance title, any linked
+    /// song title and any linked singer name, or the performance id matched exactly.
     pub q: Option<&'a str>,
     /// Relation conditions, all of which must hold.
     pub clauses: &'a [Clause],
@@ -61,25 +71,24 @@ pub struct PerformanceFilter<'a> {
 }
 
 /// Appends the `WHERE` clause for `filter`, binding its values. Appends nothing for an empty filter.
-fn push_filters(builder: &mut QueryBuilder<MySql>, filter: PerformanceFilter<'_>) {
+fn push_filters(builder: &mut QueryBuilder<Postgres>, filter: PerformanceFilter<'_>) {
     let mut conditions = WhereClause::new(builder);
 
     if let Some(q) = filter.q {
         let builder = conditions.condition();
         builder.push("id IN (SELECT id FROM performances WHERE ");
         push_text_or_id(builder, "title", q);
-        builder
-            .push(
-                " UNION SELECT ps.performance_id FROM performance_songs ps \
-                 JOIN songs s ON s.id = ps.song_id WHERE s.title LIKE ",
-            )
-            .push_bind(like_pattern(q))
-            .push(
-                " UNION SELECT ps.performance_id FROM performance_singers ps \
-                 JOIN artists a ON a.id = ps.artist_id WHERE a.name LIKE ",
-            )
-            .push_bind(like_pattern(q))
-            .push(")");
+        builder.push(
+            " UNION SELECT ps.performance_id FROM performance_songs ps \
+             JOIN songs s ON s.id = ps.song_id WHERE ",
+        );
+        push_like(builder, "s.title", q);
+        builder.push(
+            " UNION SELECT ps.performance_id FROM performance_singers ps \
+             JOIN artists a ON a.id = ps.artist_id WHERE ",
+        );
+        push_like(builder, "a.name", q);
+        builder.push(")");
     }
 
     push_clauses(&mut conditions, Subject::Performance, "id", filter.clauses);
@@ -119,7 +128,7 @@ const DATE_ORDER_COLUMNS: [&str; 4] = [
 ];
 
 /// Appends the `ORDER BY` clause. Ties are broken chronologically in the same direction.
-fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortDirection) {
+fn push_order(builder: &mut QueryBuilder<Postgres>, sort: SortKey, direction: SortDirection) {
     let direction = direction.as_sql();
     builder.push(" ORDER BY ");
     match sort {
@@ -151,7 +160,7 @@ fn push_order(builder: &mut QueryBuilder<MySql>, sort: SortKey, direction: SortD
 
 /// Returns a filtered page of performances sorted by `sort` in `direction`.
 pub async fn search(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     filter: PerformanceFilter<'_>,
     sort: SortKey,
     direction: SortDirection,
@@ -167,9 +176,9 @@ pub async fn search(
     push_order(&mut builder, sort, direction);
     builder
         .push(" LIMIT ")
-        .push_bind(limit)
+        .push_bind(i64::from(limit))
         .push(" OFFSET ")
-        .push_bind(offset);
+        .push_bind(i64::from(offset));
 
     builder
         .build_query_as::<Performance>()
@@ -180,29 +189,27 @@ pub async fn search(
 
 /// Returns the total number of performances matching `filter`.
 pub async fn search_count(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     filter: PerformanceFilter<'_>,
-) -> Result<u64> {
-    let mut builder = QueryBuilder::new("SELECT COUNT(*) FROM performances");
+) -> Result<i64> {
+    let mut builder = QueryBuilder::new("SELECT count(*) FROM performances");
     push_filters(&mut builder, filter);
 
     builder
         .build_query_scalar::<i64>()
         .fetch_one(executor)
         .await
-        .map(|n| n as u64)
         .map_err(DbError::from)
 }
 
 /// Returns every year that has at least one performance, newest first.
-pub async fn years(executor: impl Executor<'_, Database = MySql>) -> Result<Vec<i32>> {
-    sqlx::query_scalar::<_, i64>(
-        "SELECT DISTINCT CAST(YEAR(performance_date) AS SIGNED) AS year \
+pub async fn years(executor: impl Executor<'_, Database = Postgres>) -> Result<Vec<i32>> {
+    sqlx::query_scalar::<_, i32>(
+        "SELECT DISTINCT extract(YEAR FROM performance_date)::INTEGER AS year \
          FROM performances ORDER BY year DESC",
     )
     .fetch_all(executor)
     .await
-    .map(|years| years.into_iter().map(|year| year as i32).collect())
     .map_err(DbError::from)
 }
 
@@ -211,7 +218,7 @@ pub async fn years(executor: impl Executor<'_, Database = MySql>) -> Result<Vec<
 /// Each value is a vec of `(song_id, song_title)` tuples.
 /// Performances with no linked songs are absent from the map.
 pub async fn get_songs_batch(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<(Uuid, String)>>> {
     if performance_ids.is_empty() {
@@ -225,23 +232,16 @@ pub async fn get_songs_batch(
         title: String,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, Row>(
         "SELECT ps.performance_id, s.id, s.title \
          FROM songs s \
          JOIN performance_songs ps ON ps.song_id = s.id \
-         WHERE ps.performance_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<Row> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE ps.performance_id = ANY($1)",
+    )
+    .bind(performance_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_performance: HashMap<Uuid, Vec<(Uuid, String)>> = HashMap::new();
     for row in rows {
@@ -254,11 +254,11 @@ pub async fn get_songs_batch(
 }
 
 /// Inserts a new performance and returns the created row.
-pub async fn create(conn: &mut MySqlConnection, new: &NewPerformance) -> Result<Performance> {
+pub async fn create(conn: &mut PgConnection, new: &NewPerformance) -> Result<Performance> {
     sqlx::query_as::<_, Performance>(concat!(
         "INSERT INTO performances \
          (created_by, title, lyrics_id, stream_time, performance_date, stream_number, performance_number) \
-         VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ",
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ",
         performance_columns!()
     ))
     .bind(new.created_by)
@@ -275,35 +275,35 @@ pub async fn create(conn: &mut MySqlConnection, new: &NewPerformance) -> Result<
 
 /// Updates a performance's mutable fields. Returns `None` if the ID does not exist.
 pub async fn update(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     id: Uuid,
     upd: &UpdatePerformance,
 ) -> Result<Option<Performance>> {
-    sqlx::query(
+    sqlx::query_as::<_, Performance>(concat!(
         "UPDATE performances \
-         SET title = ?, stream_time = ?, performance_date = ?, \
-         stream_number = ?, performance_number = ? \
-         WHERE id = ?",
-    )
+         SET title = $1, stream_time = $2, performance_date = $3, \
+         stream_number = $4, performance_number = $5 \
+         WHERE id = $6 RETURNING ",
+        performance_columns!()
+    ))
     .bind(&upd.title)
     .bind(upd.stream_time)
     .bind(upd.performance_date)
     .bind(upd.stream_number)
     .bind(upd.performance_number)
     .bind(id)
-    .execute(&mut *conn)
+    .fetch_optional(conn)
     .await
-    .map_err(DbError::from)?;
-    get_by_id(&mut *conn, id).await
+    .map_err(DbError::from)
 }
 
 /// Sets the `lyrics_id` foreign key on a performance, or clears it with `None`.
 pub async fn update_lyrics_id(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     id: Uuid,
     lyrics_id: Option<Uuid>,
 ) -> Result<()> {
-    sqlx::query("UPDATE performances SET lyrics_id = ? WHERE id = ?")
+    sqlx::query("UPDATE performances SET lyrics_id = $1 WHERE id = $2")
         .bind(lyrics_id)
         .bind(id)
         .execute(executor)
@@ -317,7 +317,7 @@ pub async fn update_lyrics_id(
 /// Used as a fallback when the performance itself has no `lyrics_id` set.
 /// Songs are ordered by ID to give a deterministic result when multiple are linked.
 pub async fn get_fallback_song_lyrics(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
 ) -> Result<Option<String>> {
     sqlx::query_scalar::<_, String>(
@@ -325,7 +325,7 @@ pub async fn get_fallback_song_lyrics(
          FROM lyrics l \
          JOIN songs s ON s.lyrics_id = l.id \
          JOIN performance_songs ps ON ps.song_id = s.id \
-         WHERE ps.performance_id = ? \
+         WHERE ps.performance_id = $1 \
          ORDER BY ps.song_id \
          LIMIT 1",
     )
@@ -336,8 +336,8 @@ pub async fn get_fallback_song_lyrics(
 }
 
 /// Deletes a performance by ID. Returns `true` if a row was deleted.
-pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> Result<bool> {
-    sqlx::query("DELETE FROM performances WHERE id = ?")
+pub async fn delete(executor: impl Executor<'_, Database = Postgres>, id: Uuid) -> Result<bool> {
+    sqlx::query("DELETE FROM performances WHERE id = $1")
         .bind(id)
         .execute(executor)
         .await
@@ -347,14 +347,14 @@ pub async fn delete(executor: impl Executor<'_, Database = MySql>, id: Uuid) -> 
 
 /// Returns the songs linked to a performance via the `performance_songs` join table.
 pub async fn get_songs(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
 ) -> Result<Vec<Song>> {
     sqlx::query_as::<_, Song>(
-        "SELECT s.id, s.title, s.created_by, s.lyrics_id, 0 AS performance_count \
+        "SELECT s.id, s.title, s.created_by, s.lyrics_id, 0::BIGINT AS performance_count \
          FROM songs s \
          JOIN performance_songs ps ON ps.song_id = s.id \
-         WHERE ps.performance_id = ?",
+         WHERE ps.performance_id = $1",
     )
     .bind(performance_id)
     .fetch_all(executor)
@@ -366,36 +366,36 @@ pub async fn get_songs(
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_songs(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     performance_id: Uuid,
     song_ids: &[Uuid],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM performance_songs WHERE performance_id = ?")
+    sqlx::query("DELETE FROM performance_songs WHERE performance_id = $1")
         .bind(performance_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &song_id in song_ids {
-        sqlx::query("INSERT INTO performance_songs (performance_id, song_id) VALUES (?, ?)")
-            .bind(performance_id)
-            .bind(song_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query(
+        "INSERT INTO performance_songs (performance_id, song_id) SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(performance_id)
+    .bind(song_ids)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Returns the singers for a performance via the `performance_singers` join table.
 pub async fn get_singers(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
 ) -> Result<Vec<Artist>> {
     sqlx::query_as::<_, Artist>(
-        "SELECT a.id, a.name, a.description, 0 AS song_count \
+        "SELECT a.id, a.name, a.description, 0::BIGINT AS song_count \
          FROM artists a \
          JOIN performance_singers ps ON ps.artist_id = a.id \
-         WHERE ps.performance_id = ?",
+         WHERE ps.performance_id = $1",
     )
     .bind(performance_id)
     .fetch_all(executor)
@@ -407,7 +407,7 @@ pub async fn get_singers(
 ///
 /// Performances with no singers are absent from the returned map.
 pub async fn get_singers_batch(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Vec<Artist>>> {
     if performance_ids.is_empty() {
@@ -422,23 +422,16 @@ pub async fn get_singers_batch(
         description: Option<String>,
     }
 
-    let mut builder = sqlx::QueryBuilder::new(
+    let rows = sqlx::query_as::<_, Row>(
         "SELECT ps.performance_id, a.id, a.name, a.description \
          FROM artists a \
          JOIN performance_singers ps ON ps.artist_id = a.id \
-         WHERE ps.performance_id IN (",
-    );
-    let mut separated = builder.separated(", ");
-    for performance_id in performance_ids {
-        separated.push_bind(performance_id);
-    }
-    builder.push(")");
-
-    let rows: Vec<Row> = builder
-        .build_query_as()
-        .fetch_all(executor)
-        .await
-        .map_err(DbError::from)?;
+         WHERE ps.performance_id = ANY($1)",
+    )
+    .bind(performance_ids)
+    .fetch_all(executor)
+    .await
+    .map_err(DbError::from)?;
 
     let mut by_performance: HashMap<Uuid, Vec<Artist>> = HashMap::new();
     for row in rows {
@@ -457,14 +450,14 @@ pub async fn get_singers_batch(
 
 /// Returns the tags for a performance with their kind from the `performance_tags` join table.
 pub async fn get_tags(
-    executor: impl Executor<'_, Database = MySql>,
+    executor: impl Executor<'_, Database = Postgres>,
     performance_id: Uuid,
 ) -> Result<Vec<TagWithKind>> {
     sqlx::query_as::<_, TagWithKind>(
         "SELECT t.id, t.name, pt.kind \
          FROM tags t \
          JOIN performance_tags pt ON pt.tag_id = t.id \
-         WHERE pt.performance_id = ?",
+         WHERE pt.performance_id = $1",
     )
     .bind(performance_id)
     .fetch_all(executor)
@@ -476,47 +469,49 @@ pub async fn get_tags(
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_tags(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     performance_id: Uuid,
     tags: &[(Uuid, &str)],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM performance_tags WHERE performance_id = ?")
+    sqlx::query("DELETE FROM performance_tags WHERE performance_id = $1")
         .bind(performance_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &(tag_id, kind) in tags {
-        sqlx::query("INSERT INTO performance_tags (performance_id, tag_id, kind) VALUES (?, ?, ?)")
-            .bind(performance_id)
-            .bind(tag_id)
-            .bind(kind)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    let (tag_ids, kinds): (Vec<Uuid>, Vec<&str>) = tags.iter().copied().unzip();
+    sqlx::query(
+        "INSERT INTO performance_tags (performance_id, tag_id, kind) \
+         SELECT $1, t.tag_id, t.kind FROM unnest($2::UUID[], $3::TEXT[]) AS t (tag_id, kind)",
+    )
+    .bind(performance_id)
+    .bind(tag_ids)
+    .bind(kinds)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }
 
 /// Replaces the full set of singers for a performance.
 ///
 /// Must be called within a caller provided transaction for atomicity.
 pub async fn set_singers(
-    conn: &mut MySqlConnection,
+    conn: &mut PgConnection,
     performance_id: Uuid,
     artist_ids: &[Uuid],
 ) -> Result<()> {
-    sqlx::query("DELETE FROM performance_singers WHERE performance_id = ?")
+    sqlx::query("DELETE FROM performance_singers WHERE performance_id = $1")
         .bind(performance_id)
         .execute(&mut *conn)
         .await
         .map_err(DbError::from)?;
-    for &artist_id in artist_ids {
-        sqlx::query("INSERT INTO performance_singers (performance_id, artist_id) VALUES (?, ?)")
-            .bind(performance_id)
-            .bind(artist_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(DbError::from)?;
-    }
-    Ok(())
+    sqlx::query(
+        "INSERT INTO performance_singers (performance_id, artist_id) SELECT $1, unnest($2::UUID[])",
+    )
+    .bind(performance_id)
+    .bind(artist_ids)
+    .execute(conn)
+    .await
+    .map(|_| ())
+    .map_err(DbError::from)
 }

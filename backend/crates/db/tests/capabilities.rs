@@ -1,9 +1,9 @@
 use db::models::user::NewUser;
 use db::queries::{capabilities, users};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool, username: &str) -> Uuid {
+async fn create_user(pool: &PgPool, username: &str) -> Uuid {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -19,7 +19,7 @@ async fn create_user(pool: &MySqlPool, username: &str) -> Uuid {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn capabilities_are_sorted_unique_and_scoped_per_user(pool: MySqlPool) {
+async fn capabilities_are_sorted_unique_and_scoped_per_user(pool: PgPool) {
     let alice = create_user(&pool, "alice").await;
     let bob = create_user(&pool, "bob").await;
     let mut conn = pool.acquire().await.unwrap();
@@ -48,7 +48,7 @@ async fn capabilities_are_sorted_unique_and_scoped_per_user(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn remove_deletes_only_the_given_capability(pool: MySqlPool) {
+async fn remove_deletes_only_the_given_capability(pool: PgPool) {
     let alice = create_user(&pool, "alice").await;
     let mut conn = pool.acquire().await.unwrap();
     for capability in ["capabilities:manage", "songs:manage_any"] {

@@ -22,7 +22,7 @@ use api_types::{
     pagination::PagedResponse,
 };
 use db::{
-    MySqlPool,
+    PgPool,
     error::DbError,
     models::{NewArtist, NewArtistLink, UpdateArtist},
     queries,
@@ -109,7 +109,7 @@ pub(crate) fn link_info(link: db::models::ArtistLink) -> ArtistLinkInfo {
     }
 }
 
-async fn hydrate(pool: &MySqlPool, artist: db::models::Artist) -> Result<ArtistResponse, ApiError> {
+async fn hydrate(pool: &PgPool, artist: db::models::Artist) -> Result<ArtistResponse, ApiError> {
     let (raw_images, links, performance_count) = tokio::try_join!(
         queries::artists::get_images(pool, artist.id),
         queries::artists::get_links(pool, artist.id),
@@ -124,7 +124,7 @@ async fn hydrate(pool: &MySqlPool, artist: db::models::Artist) -> Result<ArtistR
             .map(convert::artist_image_info)
             .collect(),
         links: links.into_iter().map(link_info).collect(),
-        song_count: artist.song_count as u64,
+        song_count: artist.song_count,
         performance_count,
     })
 }
@@ -167,7 +167,7 @@ pub(crate) async fn list_artists(
                 name: a.name,
                 description: a.description,
                 images,
-                song_count: a.song_count as u64,
+                song_count: a.song_count,
             }
         })
         .collect();

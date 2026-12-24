@@ -8,7 +8,7 @@ pub struct PendingOAuth {
     /// OAuth provider name. One of: `twitch`, `discord`.
     pub provider: String,
     /// The user's numeric ID on the OAuth provider platform.
-    pub provider_id: u64,
+    pub provider_id: i64,
     /// Username derived from the provider profile, shown as the default in the claim UI.
     pub suggested_username: String,
     /// Profile image URL from the provider, copied to the user on claim.

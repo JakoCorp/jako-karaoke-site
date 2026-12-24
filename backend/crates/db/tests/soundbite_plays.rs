@@ -5,10 +5,10 @@ use db::models::user::{NewUser, User};
 use db::queries::soundbites::{SortKey, SoundbiteFilter};
 use db::queries::{assets, soundbite_plays, soundbites, users};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
-async fn create_user(pool: &MySqlPool, username: &str) -> User {
+async fn create_user(pool: &PgPool, username: &str) -> User {
     let mut conn = pool.acquire().await.unwrap();
     users::create(
         &mut conn,
@@ -22,7 +22,7 @@ async fn create_user(pool: &MySqlPool, username: &str) -> User {
     .unwrap()
 }
 
-async fn create_soundbite(pool: &MySqlPool, title: &str, length: Option<u32>) -> Soundbite {
+async fn create_soundbite(pool: &PgPool, title: &str, length: Option<i32>) -> Soundbite {
     let mut conn = pool.acquire().await.unwrap();
     let soundbite = soundbites::create(
         &mut conn,
@@ -59,7 +59,7 @@ async fn create_soundbite(pool: &MySqlPool, title: &str, length: Option<u32>) ->
     soundbite
 }
 
-async fn count_play(pool: &MySqlPool, soundbite_id: Uuid, user_id: Uuid) {
+async fn count_play(pool: &PgPool, soundbite_id: Uuid, user_id: Uuid) {
     let mut conn = pool.acquire().await.unwrap();
     let play = soundbite_plays::create(&mut conn, soundbite_id, user_id)
         .await
@@ -69,7 +69,7 @@ async fn count_play(pool: &MySqlPool, soundbite_id: Uuid, user_id: Uuid) {
         .unwrap();
 }
 
-async fn sorted_ids(pool: &MySqlPool, sort: SortKey, direction: SortDirection) -> Vec<Uuid> {
+async fn sorted_ids(pool: &PgPool, sort: SortKey, direction: SortDirection) -> Vec<Uuid> {
     soundbites::search(pool, SoundbiteFilter::default(), sort, direction, 10, 0)
         .await
         .unwrap()
@@ -79,7 +79,7 @@ async fn sorted_ids(pool: &MySqlPool, sort: SortKey, direction: SortDirection) -
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn session_lifecycle_and_cooldown_scope(pool: MySqlPool) {
+async fn session_lifecycle_and_cooldown_scope(pool: PgPool) {
     let user_a = create_user(&pool, "user_a").await;
     let user_b = create_user(&pool, "user_b").await;
     let soundbite_a = create_soundbite(&pool, "soundbite_a", None).await;
@@ -164,7 +164,7 @@ async fn session_lifecycle_and_cooldown_scope(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn sorts_by_play_count_and_duration(pool: MySqlPool) {
+async fn sorts_by_play_count_and_duration(pool: PgPool) {
     let user_a = create_user(&pool, "user_a").await;
     let user_b = create_user(&pool, "user_b").await;
     let long = create_soundbite(&pool, "long", Some(10)).await;

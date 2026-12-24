@@ -6,14 +6,14 @@ use db::models::soundbite::{NewSoundbite, Soundbite, UpdateSoundbite};
 use db::queries::soundbites::{SortKey, SoundbiteFilter};
 use db::queries::{artists, assets, soundbites};
 use db::sort::SortDirection;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 use uuid::Uuid;
 
 fn date(day: u32) -> NaiveDate {
     NaiveDate::from_ymd_opt(2026, 1, day).unwrap()
 }
 
-async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
+async fn create_artist(pool: &PgPool, name: &str) -> Artist {
     let mut conn = pool.acquire().await.unwrap();
     artists::create(
         &mut conn,
@@ -26,7 +26,7 @@ async fn create_artist(pool: &MySqlPool, name: &str) -> Artist {
     .unwrap()
 }
 
-async fn create_asset(pool: &MySqlPool, hash_char: &str) -> Asset {
+async fn create_asset(pool: &PgPool, hash_char: &str) -> Asset {
     let mut conn = pool.acquire().await.unwrap();
     assets::create_internal(
         &mut conn,
@@ -45,11 +45,11 @@ async fn create_asset(pool: &MySqlPool, hash_char: &str) -> Asset {
 }
 
 async fn create_soundbite(
-    pool: &MySqlPool,
+    pool: &PgPool,
     title: &str,
     soundbite_date: NaiveDate,
-    stream_number: Option<u8>,
-    soundbite_number: Option<u16>,
+    stream_number: Option<i16>,
+    soundbite_number: Option<i16>,
 ) -> Result<Soundbite, DbError> {
     let mut conn = pool.acquire().await.unwrap();
     soundbites::create(
@@ -68,8 +68,8 @@ async fn create_soundbite(
 fn update_to(
     title: &str,
     soundbite_date: NaiveDate,
-    stream_number: Option<u8>,
-    soundbite_number: Option<u16>,
+    stream_number: Option<i16>,
+    soundbite_number: Option<i16>,
 ) -> UpdateSoundbite {
     UpdateSoundbite {
         title: title.to_string(),
@@ -80,7 +80,7 @@ fn update_to(
 }
 
 async fn search_ids(
-    pool: &MySqlPool,
+    pool: &PgPool,
     q: Option<&str>,
     sort: SortKey,
     direction: SortDirection,
@@ -99,7 +99,7 @@ async fn search_ids(
         .collect()
 }
 
-async fn newest_first(pool: &MySqlPool, q: Option<&str>, limit: u32, offset: u32) -> Vec<Uuid> {
+async fn newest_first(pool: &PgPool, q: Option<&str>, limit: u32, offset: u32) -> Vec<Uuid> {
     search_ids(
         pool,
         q,
@@ -112,7 +112,7 @@ async fn newest_first(pool: &MySqlPool, q: Option<&str>, limit: u32, offset: u32
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn lifecycle_and_stream_position_rules(pool: MySqlPool) {
+async fn lifecycle_and_stream_position_rules(pool: PgPool) {
     let asset_a = create_asset(&pool, "a").await;
     let asset_b = create_asset(&pool, "b").await;
     let artist_a = create_artist(&pool, "artist_a").await;
@@ -222,7 +222,7 @@ async fn lifecycle_and_stream_position_rules(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn search_orders_newest_first_and_matches_title_artist_and_id(pool: MySqlPool) {
+async fn search_orders_newest_first_and_matches_title_artist_and_id(pool: PgPool) {
     let first = create_soundbite(&pool, "alpha", date(1), Some(1), Some(1))
         .await
         .unwrap();
@@ -287,7 +287,7 @@ async fn search_orders_newest_first_and_matches_title_artist_and_id(pool: MySqlP
         );
         assert_eq!(
             soundbites::search_count(&pool, filter).await.unwrap(),
-            expected.len() as u64,
+            expected.len() as i64,
             "q = {q}"
         );
     }

@@ -358,7 +358,7 @@ pub(crate) async fn add_playlist_performances(
     let playlist = queries::playlists::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
-    if playlist.performance_count as u64 + req.performance_ids.len() as u64 > 1000 {
+    if playlist.performance_count + req.performance_ids.len() as i64 > 1000 {
         return Err(ApiError::BadRequest(
             "playlist would exceed the 1000-entry limit".to_owned(),
         ));

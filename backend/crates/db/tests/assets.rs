@@ -4,7 +4,7 @@ use db::models::artwork::NewArtwork;
 use db::models::asset::{NewExternalAsset, NewInternalAsset};
 use db::models::soundbite::NewSoundbite;
 use db::queries::{artists, artworks, assets, soundbites};
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 
 fn internal_asset(hash_char: &str) -> NewInternalAsset {
     NewInternalAsset {
@@ -19,7 +19,7 @@ fn internal_asset(hash_char: &str) -> NewInternalAsset {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn internal_and_external_assets_roundtrip(pool: MySqlPool) {
+async fn internal_and_external_assets_roundtrip(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
 
     let internal = assets::create_internal(
@@ -102,7 +102,7 @@ async fn internal_and_external_assets_roundtrip(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn rebase_storage_rewrites_matching_prefixes_only(pool: MySqlPool) {
+async fn rebase_storage_rewrites_matching_prefixes_only(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let moved = assets::create_internal(
         &mut conn,
@@ -169,7 +169,7 @@ async fn rebase_storage_rewrites_matching_prefixes_only(pool: MySqlPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn reference_count_follows_join_rows(pool: MySqlPool) {
+async fn reference_count_follows_join_rows(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let asset = assets::create_internal(&mut conn, &internal_asset("b"))
         .await

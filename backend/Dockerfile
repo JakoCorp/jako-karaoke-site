@@ -28,10 +28,17 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 # Runtime
 FROM debian:trixie-20260623-slim AS runtime
 
+# PostgreSQL client tools
+ADD https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
+RUN chmod 644 /usr/share/keyrings/postgresql.asc \
+    && echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] http://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+    > /etc/apt/sources.list.d/pgdg.list
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates=20250419+deb13u1 \
     ffmpeg=7:7.1.5-0+deb13u1 \
     gosu=1.17-3+b4 \
+    postgresql-client-19=19.0-2.pgdg13+1 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --no-create-home --uid 1000 appuser
 

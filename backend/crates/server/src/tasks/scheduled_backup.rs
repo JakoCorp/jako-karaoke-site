@@ -1,7 +1,7 @@
 //! Background task that takes backups on a schedule and deletes expired ones.
 
 use chrono::Utc;
-use db::MySqlPool;
+use db::PgPool;
 use tokio::time;
 
 use crate::backups::{self, BackupKind};
@@ -11,7 +11,7 @@ use crate::config::{BackupSchedule, Config};
 ///
 /// Expired backups are only deleted after a successful backup. Intended to be spawned with
 /// [`tokio::spawn`] at startup, runs until the process exits.
-pub async fn run(config: Config, pool: MySqlPool, schedule: BackupSchedule) {
+pub async fn run(config: Config, pool: PgPool, schedule: BackupSchedule) {
     loop {
         let now = Utc::now();
         let next = match schedule.cron.find_next_occurrence(&now, false) {

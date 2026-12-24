@@ -1,4 +1,4 @@
-//! Whole server backups: a logical MariaDB dump and a storage directory packed into one zip archive.
+//! Whole server backups. A PostgreSQL dump and a storage directory packed into one zip archive.
 
 pub mod archive;
 pub mod dump;

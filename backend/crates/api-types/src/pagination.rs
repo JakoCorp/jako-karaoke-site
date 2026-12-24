@@ -9,7 +9,8 @@ pub struct PagedResponse<T: ToSchema> {
     /// Items on the current page.
     pub items: Vec<T>,
     /// Total number of matching items across all pages.
-    pub total: u64,
+    #[schema(minimum = 0)]
+    pub total: i64,
     /// The page that was returned, 1-indexed.
     pub page: u32,
     /// Items per page as applied by the server (may be less than requested if capped).

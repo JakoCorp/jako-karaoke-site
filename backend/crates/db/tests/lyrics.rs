@@ -1,9 +1,9 @@
 use db::models::lyrics::NewLyrics;
 use db::queries::lyrics;
-use sqlx::MySqlPool;
+use sqlx::PgPool;
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn lyrics_lifecycle(pool: MySqlPool) {
+async fn lyrics_lifecycle(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let created = lyrics::create(
         &mut conn,

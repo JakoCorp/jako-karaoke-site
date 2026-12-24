@@ -6,7 +6,7 @@
 
 Runs the full stack server.
 
-A `data/` folder is created at the repo root and mounted into the compose services (`data/storage` for uploaded media, `data/backups` for backups, managed by the `data_db` named volume for MariaDB).
+A `data/` folder is created at the repo root and mounted into the compose services (`data/storage` for uploaded media, `data/backups` for backups). The database is kept in the `data_db` named volume.
 
 #### Environment
 
@@ -14,7 +14,7 @@ Create a `.env` file at the repo root with the following:
 
 | Variable | Description |
 | --- | --- |
-| `DB_ROOT_PASSWORD` | Root password for the MariaDB container. Required, no default. |
+| `DB_PASSWORD` | Password of the `postgres` user in the database connection. Required, no default. |
 | `STORAGE_BASE_URL` | Public base URL that maps to uploaded media (see backend README). Required, no default. |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | Twitch OAuth app credentials. |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth app credentials. |
@@ -34,7 +34,7 @@ Create a `.env` file at the repo root with the following:
 <summary>.env template</summary>
 
 ```bash
-DB_ROOT_PASSWORD=
+DB_PASSWORD=
 STORAGE_BASE_URL=
 
 # OAuth
@@ -111,3 +111,18 @@ Restore replaces the whole database and every uploaded file. It first saves a ba
 #### Scheduled backups
 
 With `BACKUP_SCHEDULE_ENABLED=true`, the backend takes a backup on the `BACKUP_SCHEDULE` cron expression (UTC, daily at 03:00 by default). Scheduled backups end in `-scheduled.zip`, and those older than `BACKUP_KEEP_DAYS` (14 by default) are deleted after each new one. Backups from `backup create` and the safety backups taken by a restore are never deleted automatically. A run missed while the backend is down is skipped.
+
+### Upgrading PostgreSQL
+
+A new major version of PostgreSQL cannot use the previous database files. To upgrade, back up the database and restore it on the new version.
+
+```bash
+docker compose exec backend backup create
+docker compose down -v
+# Bump the postgres image tag in compose.yaml and postgresql-client in backend/Dockerfile
+GIT_COMMIT=$(git rev-parse HEAD) docker compose build backend
+docker compose run --rm backend backup restore latest --yes --no-safety-backup
+GIT_COMMIT=$(git rev-parse HEAD) docker compose up --build -d
+```
+
+`down -v` deletes the database volume. Backups are kept, since `data/backups` is not a volume.

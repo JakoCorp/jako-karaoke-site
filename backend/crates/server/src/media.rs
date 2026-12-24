@@ -20,13 +20,13 @@ const IMAGE_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "avif", "gif"];
 /// Returns the playback length in whole seconds of an audio file.
 ///
 /// Returns `None` when the format is not recognised or the length is zero.
-pub fn audio_length(data: &[u8]) -> Option<u32> {
+pub fn audio_length(data: &[u8]) -> Option<i32> {
     let probe = Probe::new(Cursor::new(data)).guess_file_type().ok()?;
     let file = probe
         .options(ParseOptions::new().read_tags(false))
         .read()
         .ok()?;
-    let seconds = file.properties().duration().as_secs_f64().ceil() as u32;
+    let seconds = file.properties().duration().as_secs_f64().ceil() as i32;
     (seconds > 0).then_some(seconds)
 }
 
