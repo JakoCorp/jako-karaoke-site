@@ -1,0 +1,16 @@
+# Uploaded files
+server {
+    listen 80;
+    listen 443 ssl;
+    server_name ${FILES_DOMAIN};
+
+    root /srv/files;
+
+    # Stored files are never rewritten, so successful responses are immutable.
+    # Files are public and fetched by the frontend across origins.
+    location / {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Access-Control-Allow-Origin "*";
+        try_files $uri =404;
+    }
+}

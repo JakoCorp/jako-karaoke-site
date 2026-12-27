@@ -49,7 +49,6 @@ pub fn build_router(state: AppState) -> Router {
         .frontend_url
         .parse::<HeaderValue>()
         .expect("FRONTEND_URL must be a valid HTTP origin");
-    let storage_path = state.config.storage_path.clone();
     let cors = CorsLayer::new()
         .allow_origin(cors_origin)
         .allow_credentials(true)
@@ -61,7 +60,7 @@ pub fn build_router(state: AppState) -> Router {
             Method::DELETE,
         ])
         .allow_headers([CONTENT_TYPE]);
-    Router::new()
+    let router = Router::new()
         .nest("/api/artists", artists::router())
         .nest("/api/artworks", artworks::router())
         .nest("/api/capabilities", capabilities::router())
@@ -73,8 +72,13 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/api/tags", tags::router())
         .nest("/api/users", users::router())
         .nest("/auth", auth::router(state.config.dev_auth))
-        .merge(files_router(&storage_path))
-        .merge(docs::router())
+        .merge(docs::router());
+    let router = if state.config.serve_files {
+        router.merge(files_router(&state.config.storage_path))
+    } else {
+        router
+    };
+    router
         .layer(TraceLayer::new_for_http())
         .layer(cors)
         .with_state(state)

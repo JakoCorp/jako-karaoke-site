@@ -15,14 +15,16 @@ Create a `.env` file at the repo root with the following:
 | Variable | Description |
 | --- | --- |
 | `DB_PASSWORD` | Password of the `postgres` user in the database connection. Required, no default. |
-| `STORAGE_BASE_URL` | Public base URL that maps to uploaded media (see backend README). Required, no default. |
 | `TWITCH_CLIENT_ID` / `TWITCH_CLIENT_SECRET` | Twitch OAuth app credentials. |
 | `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | Discord OAuth app credentials. |
 | `GOOGLE_API_KEY` | Optional Google Cloud API key (see backend README). |
-| `SITE_DOMAIN` | Public domain for the frontend. Defaults to `localhost`. |
+| `DOMAIN` | Root public domain the hosts below derive from. Defaults to `localhost`. |
+| `SITE_DOMAIN` | Public domain for the frontend. Defaults to `${DOMAIN}`. |
 | `FRONTEND_URL` | Overrides the derived `https://${SITE_DOMAIN}` if set. |
-| `API_DOMAIN` | Public domain for the backend. Defaults to `api.localhost`. |
+| `API_DOMAIN` | Public domain for the backend. Defaults to `api.${DOMAIN}`. |
 | `BACKEND_URL` | Overrides the derived `https://${API_DOMAIN}` if set. |
+| `FILES_DOMAIN` | Public domain for uploaded media. Defaults to `files.${DOMAIN}`. |
+| `STORAGE_BASE_URL` | Overrides the derived `https://${FILES_DOMAIN}` if set. |
 | `BACKEND_RUST_LOG` | Overrides logger settings for the `backend` if set. |
 | `GIT_COMMIT` | Commit hash built into the backend image and recorded in backups. Defaults to `unknown`. Usually passed on the command line (see Run). |
 | `BACKUP_SCHEDULE_ENABLED` | Set to `true` to take scheduled backups (see Backups). Defaults to off. |
@@ -35,7 +37,6 @@ Create a `.env` file at the repo root with the following:
 
 ```bash
 DB_PASSWORD=
-STORAGE_BASE_URL=
 
 # OAuth
 TWITCH_CLIENT_ID=
@@ -52,10 +53,13 @@ BACKUP_SCHEDULE=
 BACKUP_KEEP_DAYS=
 
 # Defaults to *.localhost for local development
+DOMAIN=
 SITE_DOMAIN=
 FRONTEND_URL=
 API_DOMAIN=
 BACKEND_URL=
+FILES_DOMAIN=
+STORAGE_BASE_URL=
 
 # Debug (optional)
 BACKEND_RUST_LOG="server=debug,tower_http=debug"
@@ -66,13 +70,13 @@ BACKEND_RUST_LOG="server=debug,tower_http=debug"
 
 #### TLS certs
 
-`nginx` expects a cert at `nginx/certs/origin.crt` / `nginx/certs/origin.key`. In production this should be an origin cert issued by whatever CDN sits in front.
+`nginx` expects a cert at `nginx/certs/origin.crt` / `nginx/certs/origin.key`, covering every host above. In production this should be an origin cert issued by whatever CDN sits in front, such as one for `example.com` and `*.example.com`.
 
 For local development, use [`mkcert`](https://github.com/FiloSottile/mkcert) to generate a browser trusted cert:
 
 ```bash
 mkcert -install
-mkcert -key-file nginx/certs/origin.key -cert-file nginx/certs/origin.crt localhost api.localhost
+mkcert -key-file nginx/certs/origin.key -cert-file nginx/certs/origin.crt localhost api.localhost files.localhost
 ```
 
 #### Run
@@ -88,6 +92,16 @@ Add the `debug` profile to also run `cadvisor` (container resource monitoring, e
 ```bash
 docker compose --profile debug up --build
 ```
+
+### Moving the file host
+
+Uploaded media is recorded with its full URL. After changing `FILES_DOMAIN` or `STORAGE_BASE_URL`, point the existing records at the new host:
+
+```bash
+docker compose exec backend storage rebase --from <previous STORAGE_BASE_URL>
+```
+
+Restoring a backup taken under another URL does this on its own.
 
 ### Backups
 

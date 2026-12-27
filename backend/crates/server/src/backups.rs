@@ -232,18 +232,28 @@ pub async fn restore(
     restore_database(config, archive_path).await?;
     restore_storage(config, archive_path).await?;
 
-    let rebased = !same_location(&manifest.storage_base_url, &config.storage_base_url)
-        || !same_location(&manifest.storage_path, &config.storage_path);
+    let urls_moved = !same_location(&manifest.storage_base_url, &config.storage_base_url);
+    let paths_moved = !same_location(&manifest.storage_path, &config.storage_path);
+    let rebased = urls_moved || paths_moved;
     if rebased {
-        let mut conn = pool.acquire().await.map_err(DbError::Sqlx)?;
-        queries::assets::rebase_storage(
-            &mut conn,
-            &manifest.storage_base_url,
-            &config.storage_base_url,
-            &manifest.storage_path,
-            &config.storage_path,
-        )
-        .await?;
+        let mut tx = pool.begin().await.map_err(DbError::Sqlx)?;
+        if urls_moved {
+            queries::assets::rebase_storage_urls(
+                &mut tx,
+                &manifest.storage_base_url,
+                &config.storage_base_url,
+            )
+            .await?;
+        }
+        if paths_moved {
+            queries::assets::rebase_internal_paths(
+                &mut tx,
+                &manifest.storage_path,
+                &config.storage_path,
+            )
+            .await?;
+        }
+        tx.commit().await.map_err(DbError::Sqlx)?;
     }
 
     let mut missing_files = Vec::new();
