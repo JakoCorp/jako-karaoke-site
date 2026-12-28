@@ -16,6 +16,7 @@ services:
       DATABASE_URL: postgres://postgres:password@db:5432/jako
       STORAGE_PATH: /data/storage
       STORAGE_BASE_URL: http://localhost:3000/files
+      SERVE_FILES: "true"
       BACKUP_PATH: /data/backups
       BACKUP_SCHEDULE_ENABLED: ${BACKUP_SCHEDULE_ENABLED:-}
       BACKUP_SCHEDULE: ${BACKUP_SCHEDULE:-}

@@ -161,39 +161,59 @@ pub async fn list_internal_paths(
     .map_err(DbError::from)
 }
 
-/// Moves stored assets to a new storage location by rewriting their URL and path prefixes.
+/// Moves stored assets to a new base URL. Returns the number of assets moved.
 ///
-/// Prefixes match whole path segments and trailing slashes are ignored.
-pub async fn rebase_storage(
+/// Rewrites the prefix of each storage URL. Prefixes match whole path segments and trailing
+/// slashes are ignored.
+pub async fn rebase_storage_urls(
     conn: &mut PgConnection,
     old_base_url: &str,
     new_base_url: &str,
+) -> Result<u64> {
+    replace_prefix(
+        conn,
+        "UPDATE assets SET storage_url = $1 || substr(storage_url, char_length($2) + 1) \
+         WHERE starts_with(storage_url, $2)",
+        old_base_url,
+        new_base_url,
+    )
+    .await
+}
+
+/// Moves stored assets to a new storage directory. Returns the number of assets moved.
+///
+/// Rewrites the prefix of each internal path. Prefixes match whole path segments and trailing
+/// slashes are ignored.
+pub async fn rebase_internal_paths(
+    conn: &mut PgConnection,
     old_path: &str,
     new_path: &str,
-) -> Result<()> {
-    for (sql, old, new) in [
-        (
-            "UPDATE assets SET storage_url = $1 || substr(storage_url, char_length($2) + 1) \
-             WHERE starts_with(storage_url, $2)",
-            old_base_url,
-            new_base_url,
-        ),
-        (
-            "UPDATE assets SET internal_path = $1 || substr(internal_path, char_length($2) + 1) \
-             WHERE starts_with(internal_path, $2)",
-            old_path,
-            new_path,
-        ),
-    ] {
-        let old = format!("{}/", old.trim_end_matches('/'));
-        let new = format!("{}/", new.trim_end_matches('/'));
-        sqlx::query(sql)
-            .bind(&new)
-            .bind(&old)
-            .execute(&mut *conn)
-            .await?;
-    }
-    Ok(())
+) -> Result<u64> {
+    replace_prefix(
+        conn,
+        "UPDATE assets SET internal_path = $1 || substr(internal_path, char_length($2) + 1) \
+         WHERE starts_with(internal_path, $2)",
+        old_path,
+        new_path,
+    )
+    .await
+}
+
+/// Runs a prefix rewrite that binds the new prefix as `$1` and the old one as `$2`.
+async fn replace_prefix(
+    conn: &mut PgConnection,
+    sql: &'static str,
+    old_prefix: &str,
+    new_prefix: &str,
+) -> Result<u64> {
+    let old_prefix = format!("{}/", old_prefix.trim_end_matches('/'));
+    let new_prefix = format!("{}/", new_prefix.trim_end_matches('/'));
+    let result = sqlx::query(sql)
+        .bind(&new_prefix)
+        .bind(&old_prefix)
+        .execute(conn)
+        .await?;
+    Ok(result.rows_affected())
 }
 
 /// Deletes an asset record by ID. Returns `true` if a row was deleted.

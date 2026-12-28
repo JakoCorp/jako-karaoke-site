@@ -4,6 +4,7 @@ use std::env;
 
 use chrono::TimeDelta;
 use croner::Cron;
+use url::Url;
 
 const DEFAULT_PORT: u16 = 3000;
 const DEFAULT_BACKUP_SCHEDULE: &str = "0 3 * * *";
@@ -22,6 +23,8 @@ pub struct Config {
     pub storage_path: String,
     /// Public base URL prepended to stored file paths when building asset storage URLs.
     pub storage_base_url: String,
+    /// Serves the file store at `/files` for setups without a separate file server.
+    pub serve_files: bool,
     /// Directory where backup archives are written. Defaults to `backups`.
     pub backup_path: String,
     /// Scheduled backups, `None` unless enabled.
@@ -85,6 +88,7 @@ impl Config {
     ///
     /// `PORT` defaults to `3000` if unset.
     /// `FRONTEND_URL` defaults to `/`.
+    /// `SERVE_FILES` defaults to off.
     /// `BACKUP_PATH` defaults to `backups`.
     /// `BACKUP_SCHEDULE` defaults to `0 3 * * *` and `BACKUP_KEEP_DAYS` to `14`, and both are
     /// only read when `BACKUP_SCHEDULE_ENABLED` is set.
@@ -110,8 +114,8 @@ impl Config {
             port,
             storage_path: env::var("STORAGE_PATH")
                 .map_err(|_| ConfigError::Missing("STORAGE_PATH"))?,
-            storage_base_url: env::var("STORAGE_BASE_URL")
-                .map_err(|_| ConfigError::Missing("STORAGE_BASE_URL"))?,
+            storage_base_url: base_url("STORAGE_BASE_URL")?,
+            serve_files: flag("SERVE_FILES"),
             backup_path: env::var("BACKUP_PATH").unwrap_or_else(|_| "backups".into()),
             backup_schedule: backup_schedule()?,
             commit: optional("GIT_COMMIT").unwrap_or_else(|| "unknown".into()),
@@ -124,8 +128,8 @@ impl Config {
             discord_client_secret: env::var("DISCORD_CLIENT_SECRET")
                 .map_err(|_| ConfigError::Missing("DISCORD_CLIENT_SECRET"))?,
             google_api_key: optional("GOOGLE_API_KEY"),
-            base_url: env::var("BASE_URL").map_err(|_| ConfigError::Missing("BASE_URL"))?,
-            frontend_url: env::var("FRONTEND_URL").unwrap_or_else(|_| "/".into()),
+            base_url: base_url("BASE_URL")?,
+            frontend_url: frontend_url()?,
             dev_auth: flag("DEV_AUTH"),
         })
     }
@@ -146,6 +150,37 @@ fn backup_schedule() -> Result<Option<BackupSchedule>, ConfigError> {
         .map_err(|_| ConfigError::Invalid("BACKUP_KEEP_DAYS"))?;
     let retention = (keep_days > 0).then(|| TimeDelta::days(i64::from(keep_days)));
     Ok(Some(BackupSchedule { cron, retention }))
+}
+
+/// Reads a required base URL without its trailing slash.
+fn base_url(name: &'static str) -> Result<String, ConfigError> {
+    let value = env::var(name).map_err(|_| ConfigError::Missing(name))?;
+    let url = web_url(name, &value)?;
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+/// Reads `FRONTEND_URL` as a bare origin, or `/` when it is unset.
+fn frontend_url() -> Result<String, ConfigError> {
+    let Some(value) = optional("FRONTEND_URL") else {
+        return Ok("/".into());
+    };
+    let url = web_url("FRONTEND_URL", &value)?;
+    if url.path() != "/" {
+        return Err(ConfigError::Invalid("FRONTEND_URL"));
+    }
+    Ok(url.origin().ascii_serialization())
+}
+
+/// Parses an absolute http(s) URL without a query or fragment.
+fn web_url(name: &'static str, value: &str) -> Result<Url, ConfigError> {
+    Url::parse(value)
+        .ok()
+        .filter(|url| {
+            matches!(url.scheme(), "http" | "https")
+                && url.query().is_none()
+                && url.fragment().is_none()
+        })
+        .ok_or(ConfigError::Invalid(name))
 }
 
 /// Reads a variable, treating an empty value as unset.

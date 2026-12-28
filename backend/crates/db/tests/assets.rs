@@ -102,7 +102,7 @@ async fn internal_and_external_assets_roundtrip(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "db::MIGRATOR")]
-async fn rebase_storage_rewrites_matching_prefixes_only(pool: PgPool) {
+async fn rebase_rewrites_matching_prefixes_only(pool: PgPool) {
     let mut conn = pool.acquire().await.unwrap();
     let moved = assets::create_internal(
         &mut conn,
@@ -137,15 +137,18 @@ async fn rebase_storage_rewrites_matching_prefixes_only(pool: PgPool) {
     .await
     .unwrap();
 
-    assets::rebase_storage(
+    let urls_moved = assets::rebase_storage_urls(
         &mut conn,
         "https://old_host/files/",
         "https://new.example.com/files",
-        "/data/storage",
-        "/srv/storage/",
     )
     .await
     .unwrap();
+    let paths_moved = assets::rebase_internal_paths(&mut conn, "/data/storage", "/srv/storage/")
+        .await
+        .unwrap();
+
+    assert_eq!((urls_moved, paths_moved), (1, 1));
 
     let by_ids = assets::get_by_ids(&pool, &[moved.id, lookalike.id, external.id])
         .await

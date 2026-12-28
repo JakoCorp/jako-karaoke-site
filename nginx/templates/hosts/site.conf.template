@@ -1,0 +1,20 @@
+# Frontend (SPA site)
+server {
+    listen 80 default_server;
+    listen 443 ssl default_server;
+    server_name ${SITE_DOMAIN};
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Long-lived cache for hashed build assets
+    location ~* /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # SPA fallback
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
