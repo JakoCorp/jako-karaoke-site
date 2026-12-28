@@ -28,6 +28,30 @@ Configuration is read from environment variables at startup. For local developme
 | `RUST_LOG` | Log filter (e.g. `server=debug,tower_http=debug`) |
 | `DEV_AUTH` | Set to `true` or `1` to enable `GET /auth/dev-login`. Must never be set in production. |
 
+An example `backend/.cargo/config.toml` with recommended settings for local development:
+
+```toml
+[env]
+DATABASE_URL = "postgres://postgres:password@127.0.0.1:5432/jako"
+STORAGE_PATH = "/absolute/path/to/storage"
+RUST_LOG = "server=debug,tower_http=debug"
+
+# Serve uploaded files from the backend itself
+STORAGE_BASE_URL = "http://localhost:3000/files"
+SERVE_FILES = "true"
+
+BASE_URL = "http://localhost:3000"
+FRONTEND_URL = "http://localhost:5173"
+
+TWITCH_CLIENT_ID = "<ID>"
+TWITCH_CLIENT_SECRET = "<SECRET>"
+DISCORD_CLIENT_ID = "<ID>"
+DISCORD_CLIENT_SECRET = "<SECRET>"
+
+# Local only, never in production
+DEV_AUTH = "true"
+```
+
 ## Database
 
 The backend uses PostgreSQL 19. Migrations live in `crates/db/migrations/` and run automatically on startup. Names and titles must be unique regardless of case. Text search ignores both case and accents.
@@ -104,6 +128,52 @@ For further information or if it has changed, [see their documentation](https://
 | `video` | Still frames of videos, taken with FFmpeg |
 
 The API documentation is at `{BASE_URL}/docs`.
+
+## Binaries
+
+The `server` crate builds these binaries. Run one with `cargo run --bin <name> -- <args>`, or in Docker with `docker compose exec backend <name> <args>`.
+
+| Binary | Description | In Docker image |
+| --- | --- | --- |
+| `server` | The HTTP server. This is what `cargo run` starts. | Yes |
+| `backup` | Creates, lists and restores backups. | Yes |
+| `storage` | Fixes the records of stored files. | Yes |
+| `set-admin` | Grants a user every capability. | Yes |
+| `export-spec` | Prints the OpenAPI spec. | No |
+
+### backup
+
+Reads the same environment as the server. Archives are written to `BACKUP_PATH`, see the root README for what they hold and how scheduled backups work.
+
+```bash
+backup create
+backup list
+backup restore <file|latest> --yes [--no-safety-backup]
+```
+
+Restore replaces the database and every stored file, so stop the server first. It saves a backup of the current state beforehand unless `--no-safety-backup` is passed.
+
+### storage
+
+Reads the same environment as the server, and is safe to run while it serves.
+
+```bash
+storage rebase --from <old base url>
+```
+
+Uploaded media is recorded with its full URL. After `STORAGE_BASE_URL` changes, `rebase` rewrites the records that start with the old URL to start with the current one.
+
+### set-admin
+
+Needs only `DATABASE_URL`. The user must already exist, so log in once first.
+
+```bash
+set-admin <username>
+```
+
+### export-spec
+
+Writes the OpenAPI spec to stdout. Run `pnpm api:gen` at the repo root instead, which also regenerates the frontend types.
 
 ## Misc
 
