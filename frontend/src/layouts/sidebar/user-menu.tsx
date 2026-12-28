@@ -3,13 +3,13 @@ import { UserIcon } from "@phosphor-icons/react";
 import { Link } from "react-router";
 
 import { authApi } from "@/api/auth";
+import { visibleAdminTabs } from "@/features/admin";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/store/auth";
 
 export function UserMenu() {
   const user = useAuthStore((state) => state.user);
   const setUser = useAuthStore((state) => state.setUser);
-  const hasCapability = useAuthStore((state) => state.hasCapability);
 
   async function handleLogout() {
     try {
@@ -41,7 +41,7 @@ export function UserMenu() {
         <Popover.Positioner side="top" align="center" sideOffset={8}>
           <Popover.Popup className="account-popup">
             <p className="account-popup-user">@{user.username}</p>
-            {hasCapability("capabilities:manage") && (
+            {visibleAdminTabs(user.capabilities).length > 0 && (
               <Link to="/admin" className="btn w-full btn-secondary">
                 Admin
               </Link>
