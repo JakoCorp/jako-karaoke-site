@@ -23,7 +23,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    cargo build --release --bin server --bin backup --bin storage
+    cargo build --release --bin server --bin backup --bin storage --bin set-admin
 
 # Runtime
 FROM debian:trixie-20260623-slim AS runtime
@@ -44,7 +44,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY --from=builder /app/target/release/server /app/target/release/backup /app/target/release/storage /usr/local/bin/
+COPY --from=builder \
+    /app/target/release/server \
+    /app/target/release/backup \
+    /app/target/release/storage \
+    /app/target/release/set-admin \
+    /usr/local/bin/
 COPY docker-entrypoint.sh /usr/local/bin/
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
