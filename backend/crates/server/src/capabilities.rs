@@ -26,6 +26,9 @@ pub const SOUNDBITES_MANAGE_ANY: &str = "soundbites:manage_any";
 /// Required to create, update, or delete any artwork record.
 pub const ARTWORKS_MANAGE_ANY: &str = "artworks:manage_any";
 
+/// Required to create, update, or delete any page record.
+pub const PAGES_MANAGE_ANY: &str = "pages:manage_any";
+
 /// Allows viewing private playlists owned by any user.
 pub const PLAYLISTS_VIEW_PRIVATE: &str = "playlists:view_private";
 
@@ -51,6 +54,7 @@ pub const ALL_CAPABILITIES: &[&str] = &[
     PERFORMANCES_MANAGE_ANY,
     SOUNDBITES_MANAGE_ANY,
     ARTWORKS_MANAGE_ANY,
+    PAGES_MANAGE_ANY,
     PLAYLISTS_VIEW_PRIVATE,
     PLAYLISTS_CREATE_OFFICIAL,
     PLAYLISTS_CREATE_FAVORITES,

@@ -10,6 +10,7 @@ pub mod auth;
 pub mod common;
 pub mod filters;
 pub mod lyrics;
+pub mod pages;
 pub mod pagination;
 pub mod performances;
 pub mod playlists;

@@ -9,8 +9,9 @@ use crate::{
     auth::AuthApi,
     routes::{
         artists::ArtistsApi, artworks::ArtworksApi, capabilities::CapabilitiesApi,
-        filters::FiltersApi, performances::PerformancesApi, playlists::PlaylistsApi,
-        songs::SongsApi, soundbites::SoundbitesApi, tags::TagsApi, users::UsersApi,
+        filters::FiltersApi, pages::PagesApi, performances::PerformancesApi,
+        playlists::PlaylistsApi, songs::SongsApi, soundbites::SoundbitesApi, tags::TagsApi,
+        users::UsersApi,
     },
     state::AppState,
 };
@@ -21,6 +22,7 @@ pub fn openapi_spec() -> utoipa::openapi::OpenApi {
     spec.merge(ArtworksApi::openapi());
     spec.merge(CapabilitiesApi::openapi());
     spec.merge(FiltersApi::openapi());
+    spec.merge(PagesApi::openapi());
     spec.merge(PerformancesApi::openapi());
     spec.merge(PlaylistsApi::openapi());
     spec.merge(SongsApi::openapi());

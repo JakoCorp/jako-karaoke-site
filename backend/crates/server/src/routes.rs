@@ -5,6 +5,7 @@ pub(crate) mod artworks;
 pub(crate) mod capabilities;
 pub(crate) mod common;
 pub(crate) mod filters;
+pub(crate) mod pages;
 pub(crate) mod performances;
 pub(crate) mod playlists;
 pub(crate) mod songs;
@@ -65,6 +66,7 @@ pub fn build_router(state: AppState) -> Router {
         .nest("/api/artworks", artworks::router())
         .nest("/api/capabilities", capabilities::router())
         .nest("/api/filters", filters::router())
+        .nest("/api/pages", pages::router())
         .nest("/api/performances", performances::router())
         .nest("/api/playlists", playlists::router())
         .nest("/api/songs", songs::router())
