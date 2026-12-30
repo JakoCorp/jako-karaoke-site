@@ -2,8 +2,9 @@ use chrono::NaiveDate;
 use db::models::artist::NewArtist;
 use db::models::artwork::NewArtwork;
 use db::models::asset::{NewExternalAsset, NewInternalAsset};
+use db::models::page::NewPage;
 use db::models::soundbite::NewSoundbite;
-use db::queries::{artists, artworks, assets, soundbites};
+use db::queries::{artists, artworks, assets, pages, soundbites};
 use sqlx::PgPool;
 
 fn internal_asset(hash_char: &str) -> NewInternalAsset {
@@ -242,4 +243,18 @@ async fn reference_count_follows_join_rows(pool: PgPool) {
         assets::reference_count(&pool, thumbnail.id).await.unwrap(),
         1
     );
+
+    let page = pages::create(
+        &mut conn,
+        &NewPage {
+            category: "category_a".to_string(),
+            slug: "page-a".to_string(),
+            title: "page_a".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    pages::link_image(&pool, page.id, asset.id).await.unwrap();
+
+    assert_eq!(assets::reference_count(&pool, asset.id).await.unwrap(), 4);
 }

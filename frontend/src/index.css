@@ -14,7 +14,10 @@
 @import "./styles/auth.css";
 @import "./styles/gallery.css";
 @import "./styles/local.css";
+@import "./styles/markdown.css";
+@import "./styles/markdown-editor.css";
 @import "./styles/not-found.css";
+@import "./styles/pages.css";
 @import "./styles/performances.css";
 @import "./styles/player.css";
 @import "./styles/playlists.css";

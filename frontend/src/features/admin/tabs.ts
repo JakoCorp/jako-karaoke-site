@@ -5,7 +5,8 @@ export type AdminTabId =
   | "songs"
   | "artists"
   | "artworks"
-  | "tags";
+  | "tags"
+  | "pages";
 
 interface AdminTab {
   readonly id: AdminTabId;
@@ -21,6 +22,7 @@ const ALL_TABS: readonly AdminTab[] = [
   { id: "artists", label: "Artists", capability: "artists:manage_any" },
   { id: "artworks", label: "Artworks", capability: "artworks:manage_any" },
   { id: "tags", label: "Tags", capability: "tags:manage_any" },
+  { id: "pages", label: "Pages", capability: "pages:manage_any" },
 ];
 
 /** Admin tabs a user with the given capabilities can open. The admin page is closed to users with none. */

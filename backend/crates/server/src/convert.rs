@@ -7,6 +7,7 @@ use api_types::{
     artworks::{ArtworkMedia, ArtworkResponse, ArtworkSummary, ArtworkTagGroup},
     assets::AssetInfo,
     common::ArtistInfo,
+    pages::{PageCategory, PageResponse, PageSummary},
     performances::{AudioInfo, VideoInfo},
     playlists::{PlaylistEntry, PlaylistKind, PlaylistResponse},
     plays::{SoundbitePlayer, UserPerformancePlayEntry, UserSoundbitePlayEntry},
@@ -17,8 +18,8 @@ use api_types::{
 };
 use db::{
     models::{
-        Artist, Artwork, Asset, Soundbite, SoundbitePlayerRow, Tag, UserSoundbitePlayRow,
-        UserSuspensionRow, playlist::Playlist,
+        Artist, Artwork, Asset, Page, PageSummaryRow, Soundbite, SoundbitePlayerRow, Tag,
+        UserSoundbitePlayRow, UserSuspensionRow, playlist::Playlist,
     },
     queries::{artists::ArtistImageRow, songs::SongImageRow},
 };
@@ -113,6 +114,37 @@ pub(crate) fn asset_info(asset: Asset) -> AssetInfo {
         asset.external_url,
         asset.hash,
     )
+}
+
+fn page_category(category: &str) -> Result<PageCategory, ApiError> {
+    category
+        .parse()
+        .map_err(|()| ApiError::Internal(format!("unknown page category {category:?}")))
+}
+
+/// Converts a [`PageSummaryRow`] to a [`PageSummary`].
+pub(crate) fn page_summary(page: PageSummaryRow) -> Result<PageSummary, ApiError> {
+    Ok(PageSummary {
+        category: page_category(&page.category)?,
+        id: page.id,
+        slug: page.slug,
+        title: page.title,
+        is_published: page.is_published,
+    })
+}
+
+/// Combines a [`Page`] with its images into a [`PageResponse`].
+pub(crate) fn page_response(page: Page, images: Vec<Asset>) -> Result<PageResponse, ApiError> {
+    Ok(PageResponse {
+        category: page_category(&page.category)?,
+        id: page.id,
+        slug: page.slug,
+        title: page.title,
+        content: page.content,
+        is_published: page.is_published,
+        content_updated_at: page.content_updated_at,
+        images: images.into_iter().map(asset_info).collect(),
+    })
 }
 
 fn artwork_media(artwork: &Artwork) -> Result<ArtworkMedia, ApiError> {

@@ -21,12 +21,17 @@ pub(crate) fn normalize_title(title: &str) -> String {
 ///
 /// Callers pass the [`normalize_title`] result, since that is the value stored.
 pub(crate) fn validate_title(title: &str) -> Result<(), ApiError> {
+    validate_title_length(title, MAX_TITLE_CHARS)
+}
+
+/// Rejects a title that is blank or longer than `max_chars`.
+pub(crate) fn validate_title_length(title: &str, max_chars: usize) -> Result<(), ApiError> {
     if title.trim().is_empty() {
         return Err(ApiError::BadRequest("title must not be blank".to_string()));
     }
-    if title.chars().count() > MAX_TITLE_CHARS {
+    if title.chars().count() > max_chars {
         return Err(ApiError::BadRequest(format!(
-            "title must be at most {MAX_TITLE_CHARS} characters"
+            "title must be at most {max_chars} characters"
         )));
     }
     Ok(())

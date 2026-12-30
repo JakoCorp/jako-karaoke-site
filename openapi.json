@@ -1405,6 +1405,453 @@
         }
       }
     },
+    "/api/pages": {
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "list_pages",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Category to list.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/PageCategory"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pages of the category in display order. Unpublished pages are only included for users with sufficient permissions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PageSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "create_page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created empty and unpublished page, last in its category",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid title or slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The category already has a page with this slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/pages/order": {
+      "put": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "reorder_pages",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderPagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Reordered"
+          },
+          "400": {
+            "description": "The list is not every page of the category exactly once",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/pages/{id}": {
+      "get": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "get_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Page ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or unpublished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "update_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Page ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid title, slug or content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The category already has a page with this slug",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "delete_page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Page ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
+    "/api/pages/{id}/images": {
+      "post": {
+        "tags": [
+          "pages"
+        ],
+        "operationId": "upload_page_image",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Page ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/PageImageUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Image uploaded and linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Page not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
+      }
+    },
     "/api/performances": {
       "get": {
         "tags": [
@@ -8166,6 +8613,28 @@
           }
         }
       },
+      "CreatePageRequest": {
+        "type": "object",
+        "description": "Request body for `POST /api/pages`.",
+        "required": [
+          "category",
+          "title",
+          "slug"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PageCategory"
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL name, unique within the category."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title."
+          }
+        }
+      },
       "CreatePerformanceRequest": {
         "type": "object",
         "description": "Request body for `POST /api/performances`.",
@@ -8573,6 +9042,111 @@
             ],
             "format": "date-time",
             "description": "Earliest time the username can be changed again. Absent when it can be changed now."
+          }
+        }
+      },
+      "PageCategory": {
+        "type": "string",
+        "description": "Valid category values for a page.",
+        "enum": [
+          "about"
+        ]
+      },
+      "PageImageUpload": {
+        "type": "object",
+        "description": "Placeholder schema for the image multipart upload body.",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          }
+        }
+      },
+      "PageResponse": {
+        "type": "object",
+        "description": "Full page returned by detail and mutation endpoints.",
+        "required": [
+          "id",
+          "category",
+          "slug",
+          "title",
+          "content",
+          "is_published",
+          "content_updated_at",
+          "images"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PageCategory"
+          },
+          "content": {
+            "type": "string",
+            "description": "Markdown text. Images are written as `![alt](asset:<asset_id>)`."
+          },
+          "content_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp when the content last changed."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique identifier."
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetInfo"
+            },
+            "description": "Images used in the content."
+          },
+          "is_published": {
+            "type": "boolean",
+            "description": "When false, only users with `pages:manage_any` can access this page."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL name, unique within the category."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title."
+          }
+        }
+      },
+      "PageSummary": {
+        "type": "object",
+        "description": "Lean page representation returned by the list endpoint.",
+        "required": [
+          "id",
+          "category",
+          "slug",
+          "title",
+          "is_published"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PageCategory"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique identifier."
+          },
+          "is_published": {
+            "type": "boolean",
+            "description": "When false, only users with `pages:manage_any` can access this page."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL name, unique within the category."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title."
           }
         }
       },
@@ -9838,6 +10412,27 @@
           }
         }
       },
+      "ReorderPagesRequest": {
+        "type": "object",
+        "description": "Request body for `PUT /api/pages/order`.",
+        "required": [
+          "category",
+          "page_ids"
+        ],
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/PageCategory"
+          },
+          "page_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "IDs of every page in the category, in the new order."
+          }
+        }
+      },
       "SongImageInfo": {
         "allOf": [
           {
@@ -10426,6 +11021,34 @@
           "username": {
             "type": "string",
             "description": "New username. Alphanumeric with `_` and `.` allowed, max 64 chars, case insensitive unique."
+          }
+        }
+      },
+      "UpdatePageRequest": {
+        "type": "object",
+        "description": "Request body for `PUT /api/pages/{id}`.",
+        "required": [
+          "title",
+          "slug",
+          "content",
+          "is_published"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Markdown text. Images are written as `![alt](asset:<asset_id>)`."
+          },
+          "is_published": {
+            "type": "boolean",
+            "description": "When false, only users with `pages:manage_any` can access this page."
+          },
+          "slug": {
+            "type": "string",
+            "description": "URL name, unique within the category."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title."
           }
         }
       },

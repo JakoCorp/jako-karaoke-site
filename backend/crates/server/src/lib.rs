@@ -9,6 +9,7 @@ pub mod docs;
 pub(crate) mod error;
 pub mod filters;
 pub(crate) mod media;
+pub(crate) mod pages;
 pub(crate) mod pagination;
 pub(crate) mod plays;
 pub mod routes;

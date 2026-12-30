@@ -6,6 +6,7 @@ pub mod artworks;
 pub mod assets;
 pub mod capabilities;
 pub mod lyrics;
+pub mod pages;
 pub mod pending_oauth;
 pub mod performance_audios;
 pub mod performance_plays;

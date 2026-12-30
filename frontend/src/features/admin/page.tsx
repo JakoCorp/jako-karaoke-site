@@ -5,15 +5,19 @@ import { useAuthStore } from "@/store/auth";
 
 import { ArtistsAdminTab } from "./artists/tab";
 import { ArtworksAdminTab } from "./artworks/tab";
+import { PagesAdminTab } from "./pages/tab";
 import { PerformancesAdminTab } from "./performances/tab";
 import { SongsAdminTab } from "./songs/tab";
 import { SoundbitesAdminTab } from "./soundbites/tab";
 import { visibleAdminTabs, type AdminTabId } from "./tabs";
 import { TagsAdminTab } from "./tags/tab";
+import { useConfirmLeave } from "./unsaved-changes/context";
+import { UnsavedChangesProvider } from "./unsaved-changes/provider";
 import { UsersAdminTab } from "./users/tab";
 
-export function AdminPage() {
+function AdminTabs() {
   const navigate = useNavigate();
+  const confirmLeave = useConfirmLeave();
   const user = useAuthStore((state) => state.user);
   const [selectedTab, setSelectedTab] = useState<AdminTabId | null>(null);
 
@@ -37,7 +41,10 @@ export function AdminPage() {
             key={tab.id}
             className={activeTab === tab.id ? "admin-tab admin-tab--active" : "admin-tab"}
             onClick={() => {
-              setSelectedTab(tab.id);
+              if (tab.id === activeTab) return;
+              confirmLeave(() => {
+                setSelectedTab(tab.id);
+              });
             }}
           >
             {tab.label}
@@ -52,7 +59,16 @@ export function AdminPage() {
         {activeTab === "artists" && <ArtistsAdminTab />}
         {activeTab === "artworks" && <ArtworksAdminTab />}
         {activeTab === "tags" && <TagsAdminTab />}
+        {activeTab === "pages" && <PagesAdminTab />}
       </div>
     </div>
+  );
+}
+
+export function AdminPage() {
+  return (
+    <UnsavedChangesProvider>
+      <AdminTabs />
+    </UnsavedChangesProvider>
   );
 }

@@ -391,3 +391,28 @@ CREATE TABLE artwork_favorites (
     PRIMARY KEY (user_id, artwork_id)
 );
 CREATE INDEX ON artwork_favorites (artwork_id);
+
+-- Pages
+-- The pages of a category are shown together in sort_order.
+CREATE TABLE pages (
+    id UUID NOT NULL DEFAULT uuidv7(),
+    category VARCHAR(32) NOT NULL,
+    slug VARCHAR(64) NOT NULL,
+    title VARCHAR(64) NOT NULL,
+    content TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL,
+    is_published BOOLEAN NOT NULL DEFAULT FALSE,
+    content_updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (id),
+    UNIQUE (category, slug),
+    UNIQUE (category, sort_order) DEFERRABLE
+);
+
+-- Page <-> Asset (M2M)
+-- The images shown in the content of a page.
+CREATE TABLE page_images (
+    page_id UUID NOT NULL REFERENCES pages (id) ON DELETE CASCADE,
+    asset_id UUID NOT NULL REFERENCES assets (id),
+    PRIMARY KEY (page_id, asset_id)
+);
+CREATE INDEX ON page_images (asset_id);

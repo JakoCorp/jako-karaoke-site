@@ -17,6 +17,7 @@ INSERT INTO user_capabilities (user_id, capability) VALUES
 ('01000000-0000-0000-0000-000000000001', 'performances:manage_any'),
 ('01000000-0000-0000-0000-000000000001', 'soundbites:manage_any'),
 ('01000000-0000-0000-0000-000000000001', 'artworks:manage_any'),
+('01000000-0000-0000-0000-000000000001', 'pages:manage_any'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:view_private'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:create_official'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:create_favorites'),
@@ -248,3 +249,84 @@ ON CONFLICT DO NOTHING;
 INSERT INTO artist_images (artist_id, asset_id, kind) VALUES
 ('01000000-0000-0000-0000-000000000011', '01000000-0000-0000-0000-000000000065', 'avatar')
 ON CONFLICT DO NOTHING;
+
+-- Pages
+INSERT INTO pages (id, category, slug, title, sort_order, is_published, content) VALUES
+(
+    '01000000-0000-0000-0000-000000000071',
+    'about',
+    'lorem',
+    'Lorem',
+    (
+        SELECT coalesce(max(sort_order) + 1, 0) FROM pages
+        WHERE category = 'about'
+    ),
+    TRUE,
+    $markdown$# Lorem ipsum
+
+Lorem ipsum dolor sit amet, **consectetur adipiscing** elit. Nullam dictum, *dolor sed feugiat* vulputate,
+mi ligula ~~congue justo~~, at `faucibus` diam massa et ex.
+
+Suspendisse potenti, see the [artists](/artists) or an [external site](https://example.com).
+
+> Curabitur faucibus efficitur mauris eget aliquam.
+
+## Dolor sit amet
+
+- Praesent imperdiet
+- Auctor urna
+  - Vitae maximus
+  - Sed laoreet
+
+1. Pellentesque
+2. Interdum
+3. Lorem
+
+- [x] Aenean cursus
+- [ ] Ullamcorper ante
+
+### Tincidunt ornare
+
+Duis pharetra nibh commodo, tempor dolor id, auctor eros.
+
+---
+
+```
+Nulla non libero bibendum
+  luctus justo eget
+```
+
+# Callouts
+
+> [!NOTE]
+> Mauris id mi libero.
+
+> [!TIP]
+> Etiam suscipit vitae elit sed pellentesque.
+
+> [!IMPORTANT]
+> In elit tellus, eleifend at vulputate ut.
+
+> [!WARNING]
+> Nam mi justo, **semper nec** mi in.
+>
+> - Rhoncus malesuada
+> - Aenean in magna
+
+> [!CAUTION]
+> Proin porta odio vitae vehicula venenatis.
+
+# Tables
+
+| Lorem | Ipsum | Dolor |
+| :--- | :---: | ---: |
+| Phasellus | **Iaculis** | 100 |
+| Maximus | [Mauris](/gallery) | 2000 |
+
+| Fusce ultricies | Mollis mi | Tincidunt sed | Justo sit amet | Eros cursus | Gravida | Nisi proin | Aliquam dui |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Maecenas sit amet | Urna auctor | Ante iaculis | Blandit nulla | Facilisis mi | Iaculis | Urna elementum | Aliquam |
+| Donec varius erat | Et vehicula | Leo ultricies | Vitae pellentesque | Sagittis | Facilisis | Euismod vivamus | Finibus |
+$markdown$
+)
+ON CONFLICT (id) DO NOTHING;
