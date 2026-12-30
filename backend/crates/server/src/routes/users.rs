@@ -415,7 +415,7 @@ pub(crate) async fn list_user_suspensions(
     path = "/api/users/{id}/playlists",
     params(("id" = Uuid, Path, description = "User ID"), PlaylistListParams),
     responses(
-        (status = 200, description = "Playlists for this user. Returns all playlists when viewing your own profile or with sufficient permissions, otherwise public only.", body = PagedResponse<PlaylistResponse>),
+        (status = 200, description = "Playlists for this user. Returns all playlists when viewing your own profile or with sufficient permissions, otherwise public only. Favorites are only returned to their owner when filtering by that kind.", body = PagedResponse<PlaylistResponse>),
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users"
@@ -430,7 +430,9 @@ pub(crate) async fn list_user_playlists(
         .await?
         .ok_or(ApiError::NotFound)?;
 
-    let include_private = can_view_private(&auth, id);
+    let include_favorites = params.kind == Some(PlaylistKind::Favorites)
+        && auth.as_ref().is_some_and(|u| favorites::can_view(u, id));
+    let include_private = include_favorites || can_view_private(&auth, id);
     let (limit, offset) = pagination::limit_offset(params.page, params.per_page);
     let q = search_text(params.q.as_deref());
     let kind = params.kind.as_ref().map(PlaylistKind::as_str);
@@ -438,6 +440,7 @@ pub(crate) async fn list_user_playlists(
     let filter = PlaylistFilter {
         q,
         include_private,
+        include_favorites,
         created_by: Some(id),
         kind,
     };
@@ -465,8 +468,9 @@ pub(crate) async fn list_user_playlists(
         ("performance_id" = Uuid, Path, description = "Performance ID"),
     ),
     responses(
-        (status = 200, description = "IDs of this user's playlists that contain the given performance.", body = Vec<Uuid>),
+        (status = 200, description = "IDs of this user's playlists that contain the given performance. Favorites are only returned to their owner.", body = Vec<Uuid>),
         (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
     tag = "users",
     security(("session" = []))
@@ -487,6 +491,7 @@ pub(crate) async fn get_user_playlists_containing_performance(
         &state.pool,
         id,
         performance_id,
+        favorites::can_view(&auth, id),
     )
     .await?;
     Ok(Json(ids))

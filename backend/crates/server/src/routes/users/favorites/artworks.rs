@@ -11,7 +11,7 @@ use uuid::Uuid;
 use api_types::{artworks::ArtworkListResponse, common::ErrorResponse};
 use db::queries;
 
-use super::require_owner;
+use super::{require_owner, require_viewer};
 use crate::{
     auth::middleware::AuthUser,
     error::ApiError,
@@ -41,7 +41,7 @@ pub(crate) async fn list_user_favorite_artworks(
     Path(id): Path<Uuid>,
     Query(params): Query<ArtworkListParams>,
 ) -> Result<Json<ArtworkListResponse>, ApiError> {
-    require_owner(&auth, id)?;
+    require_viewer(&auth, id)?;
     Ok(Json(list_page(&state.pool, &params, Some(id)).await?))
 }
 
@@ -62,7 +62,7 @@ pub(crate) async fn list_user_favorite_artwork_ids(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<Uuid>>, ApiError> {
-    require_owner(&auth, id)?;
+    require_viewer(&auth, id)?;
     Ok(Json(
         queries::artwork_favorites::list_ids(&state.pool, id).await?,
     ))

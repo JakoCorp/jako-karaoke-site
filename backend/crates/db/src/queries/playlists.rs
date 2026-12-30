@@ -52,8 +52,9 @@ pub struct PlaylistFilter<'a> {
     pub q: Option<&'a str>,
     /// Whether private playlists are included. Only public playlists are returned when `false`.
     pub include_private: bool,
-    /// Only playlists owned by this user. Otherwise favorites playlists are left out, since they
-    /// are personal and never part of a global listing.
+    /// Whether favorites playlists are included.
+    pub include_favorites: bool,
+    /// Only playlists owned by this user.
     pub created_by: Option<Uuid>,
     /// Only playlists of this kind.
     pub kind: Option<&'a str>,
@@ -67,13 +68,15 @@ fn push_filters(builder: &mut QueryBuilder<Postgres>, filter: PlaylistFilter<'_>
         conditions.condition().push("is_public = TRUE");
     }
 
+    if !filter.include_favorites {
+        conditions.condition().push("kind <> 'favorites'");
+    }
+
     if let Some(user_id) = filter.created_by {
         conditions
             .condition()
             .push("created_by = ")
             .push_bind(user_id);
-    } else {
-        conditions.condition().push("kind <> 'favorites'");
     }
 
     if let Some(kind) = filter.kind {
@@ -274,14 +277,18 @@ pub async fn get_user_playlist_ids_containing_performance(
     executor: impl Executor<'_, Database = Postgres>,
     user_id: Uuid,
     performance_id: Uuid,
+    include_favorites: bool,
 ) -> Result<Vec<Uuid>> {
     sqlx::query_scalar::<_, Uuid>(
         "SELECT playlist_id FROM playlist_performances \
          WHERE performance_id = $1 \
-         AND playlist_id IN (SELECT id FROM playlists WHERE created_by = $2)",
+         AND playlist_id IN ( \
+             SELECT id FROM playlists WHERE created_by = $2 AND ($3 OR kind <> 'favorites') \
+         )",
     )
     .bind(performance_id)
     .bind(user_id)
+    .bind(include_favorites)
     .fetch_all(executor)
     .await
     .map_err(DbError::from)

@@ -124,12 +124,10 @@ async fn search_applies_visibility_owner_kind_and_title(pool: PgPool) {
         created_by: Some(user_id),
         ..with_private
     };
-    assert_eq!(
-        titles(&pool, owned).await,
-        vec!["playlist_a", "playlist_b", "playlist_c"]
-    );
+    assert_eq!(titles(&pool, owned).await, vec!["playlist_a", "playlist_b"]);
 
     let owned_favorites = PlaylistFilter {
+        include_favorites: true,
         kind: Some("favorites"),
         ..owned
     };

@@ -95,11 +95,14 @@ async fn get_viewable_playlist(
         .await?
         .ok_or(ApiError::NotFound)?;
 
+    let capability = if playlist.kind == PlaylistKind::Favorites.as_str() {
+        capabilities::FAVORITES_VIEW_ANY
+    } else {
+        capabilities::PLAYLISTS_VIEW_PRIVATE
+    };
     let can_view = playlist.is_public
         || auth.as_ref().is_some_and(|u| {
-            playlist.created_by == Some(u.user_id)
-                || u.capabilities
-                    .contains(capabilities::PLAYLISTS_VIEW_PRIVATE)
+            playlist.created_by == Some(u.user_id) || u.capabilities.contains(capability)
         });
     if !can_view {
         return Err(ApiError::Forbidden);
@@ -118,9 +121,10 @@ async fn get_manageable_playlist(
         .ok_or(ApiError::NotFound)?;
 
     let can_manage = playlist.created_by == Some(auth.user_id)
-        || auth
-            .capabilities
-            .contains(capabilities::PLAYLISTS_MANAGE_ANY);
+        || (playlist.kind != PlaylistKind::Favorites.as_str()
+            && auth
+                .capabilities
+                .contains(capabilities::PLAYLISTS_MANAGE_ANY));
     if !can_manage {
         return Err(ApiError::Forbidden);
     }
@@ -152,6 +156,7 @@ pub(crate) async fn list_playlists(
     let filter = PlaylistFilter {
         q,
         include_private,
+        include_favorites: false,
         created_by: None,
         kind,
     };
