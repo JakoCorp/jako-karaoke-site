@@ -29,7 +29,7 @@ pub const ARTWORKS_MANAGE_ANY: &str = "artworks:manage_any";
 /// Required to create, update, or delete any page record.
 pub const PAGES_MANAGE_ANY: &str = "pages:manage_any";
 
-/// Allows viewing private playlists owned by any user.
+/// Allows viewing private playlists owned by any user, except favorites.
 pub const PLAYLISTS_VIEW_PRIVATE: &str = "playlists:view_private";
 
 /// Required to create playlists with `kind = official`.
@@ -39,8 +39,11 @@ pub const PLAYLISTS_CREATE_OFFICIAL: &str = "playlists:create_official";
 /// Assigned automatically during new user registration.
 pub const PLAYLISTS_CREATE_FAVORITES: &str = "playlists:create_favorites";
 
-/// Required to update or delete playlists owned by other users.
+/// Required to update or delete playlists owned by other users, except favorites.
 pub const PLAYLISTS_MANAGE_ANY: &str = "playlists:manage_any";
+
+/// Allows viewing the favorites of any user.
+pub const FAVORITES_VIEW_ANY: &str = "favorites:view_any";
 
 /// Required to list or remove the plays of any user.
 pub const PLAYS_MANAGE_ANY: &str = "plays:manage_any";
@@ -59,6 +62,7 @@ pub const ALL_CAPABILITIES: &[&str] = &[
     PLAYLISTS_CREATE_OFFICIAL,
     PLAYLISTS_CREATE_FAVORITES,
     PLAYLISTS_MANAGE_ANY,
+    FAVORITES_VIEW_ANY,
     PLAYS_MANAGE_ANY,
 ];
 

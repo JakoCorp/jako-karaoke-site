@@ -22,6 +22,7 @@ INSERT INTO user_capabilities (user_id, capability) VALUES
 ('01000000-0000-0000-0000-000000000001', 'playlists:create_official'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:create_favorites'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:manage_any'),
+('01000000-0000-0000-0000-000000000001', 'favorites:view_any'),
 ('01000000-0000-0000-0000-000000000001', 'plays:manage_any')
 ON CONFLICT DO NOTHING;
 

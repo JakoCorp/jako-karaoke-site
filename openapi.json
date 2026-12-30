@@ -6171,6 +6171,16 @@
               }
             }
           },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -6182,7 +6192,7 @@
             }
           },
           "404": {
-            "description": "User not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -6191,7 +6201,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/api/users/{id}/favorites/soundbites": {
@@ -6567,7 +6582,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Playlists for this user. Returns all playlists when viewing your own profile or with sufficient permissions, otherwise public only.",
+            "description": "Playlists for this user. Returns all playlists when viewing your own profile or with sufficient permissions, otherwise public only. Favorites are only returned to their owner when filtering by that kind.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6619,7 +6634,7 @@
         ],
         "responses": {
           "200": {
-            "description": "IDs of this user's playlists that contain the given performance.",
+            "description": "IDs of this user's playlists that contain the given performance. Favorites are only returned to their owner.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6634,6 +6649,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {

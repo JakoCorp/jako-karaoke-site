@@ -9,10 +9,8 @@ use uuid::Uuid;
 use api_types::{common::ErrorResponse, playlists::PlaylistEntry};
 use db::queries;
 
-use crate::{
-    auth::middleware::AuthUser, convert, error::ApiError, routes::users::can_view_private,
-    state::AppState,
-};
+use super::require_viewer;
+use crate::{auth::middleware::AuthUser, convert, error::ApiError, state::AppState};
 
 #[utoipa::path(
     get,
@@ -20,23 +18,19 @@ use crate::{
     params(("id" = Uuid, Path, description = "User ID")),
     responses(
         (status = 200, description = "Ordered performances in this user's favorites playlist.", body = Vec<PlaylistEntry>),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
-        (status = 404, description = "User not found", body = ErrorResponse),
+        (status = 404, description = "Not found", body = ErrorResponse),
     ),
-    tag = "users"
+    tag = "users",
+    security(("session" = []))
 )]
 pub(crate) async fn list_user_favorite_performances(
     State(state): State<AppState>,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
-    auth: Option<AuthUser>,
 ) -> Result<Json<Vec<PlaylistEntry>>, ApiError> {
-    if !can_view_private(&auth, id) {
-        return Err(ApiError::Forbidden);
-    }
-
-    queries::users::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    require_viewer(&auth, id)?;
 
     let playlist = queries::playlists::get_favorites_by_user(&state.pool, id)
         .await?

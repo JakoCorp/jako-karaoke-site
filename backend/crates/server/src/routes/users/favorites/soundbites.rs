@@ -10,7 +10,7 @@ use uuid::Uuid;
 use api_types::{common::ErrorResponse, pagination::PagedResponse, soundbites::SoundbiteResponse};
 use db::queries::{self, soundbites::SoundbiteFilter};
 
-use super::require_owner;
+use super::{require_owner, require_viewer};
 use crate::{
     auth::middleware::AuthUser,
     error::ApiError,
@@ -43,7 +43,7 @@ pub(crate) async fn list_user_favorite_soundbites(
     Path(id): Path<Uuid>,
     Query(params): Query<SoundbiteListParams>,
 ) -> Result<Json<PagedResponse<SoundbiteResponse>>, ApiError> {
-    require_owner(&auth, id)?;
+    require_viewer(&auth, id)?;
 
     let (limit, offset) = pagination::limit_offset(params.page, params.per_page);
     let filter = SoundbiteFilter {
@@ -84,7 +84,7 @@ pub(crate) async fn list_user_favorite_soundbite_ids(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<Uuid>>, ApiError> {
-    require_owner(&auth, id)?;
+    require_viewer(&auth, id)?;
     Ok(Json(
         queries::soundbite_favorites::list_ids(&state.pool, id).await?,
     ))
