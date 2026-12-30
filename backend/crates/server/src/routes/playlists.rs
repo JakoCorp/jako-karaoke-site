@@ -20,8 +20,9 @@ use api_types::{
     },
 };
 use db::{
+    PgPool,
     error::DbError,
-    models::playlist::{NewPlaylist, UpdatePlaylist},
+    models::playlist::{NewPlaylist, Playlist, UpdatePlaylist},
     queries::{self, playlists::PlaylistFilter},
 };
 
@@ -84,6 +85,48 @@ pub fn router() -> Router<AppState> {
         )
 }
 
+/// Fetches a playlist, failing with 403 if it is private and the caller may not view it.
+async fn get_viewable_playlist(
+    pool: &PgPool,
+    id: Uuid,
+    auth: &Option<AuthUser>,
+) -> Result<Playlist, ApiError> {
+    let playlist = queries::playlists::get_by_id(pool, id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+
+    let can_view = playlist.is_public
+        || auth.as_ref().is_some_and(|u| {
+            playlist.created_by == Some(u.user_id)
+                || u.capabilities
+                    .contains(capabilities::PLAYLISTS_VIEW_PRIVATE)
+        });
+    if !can_view {
+        return Err(ApiError::Forbidden);
+    }
+    Ok(playlist)
+}
+
+/// Fetches a playlist, failing with 403 if the caller may not change it.
+async fn get_manageable_playlist(
+    pool: &PgPool,
+    id: Uuid,
+    auth: &AuthUser,
+) -> Result<Playlist, ApiError> {
+    let playlist = queries::playlists::get_by_id(pool, id)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+
+    let can_manage = playlist.created_by == Some(auth.user_id)
+        || auth
+            .capabilities
+            .contains(capabilities::PLAYLISTS_MANAGE_ANY);
+    if !can_manage {
+        return Err(ApiError::Forbidden);
+    }
+    Ok(playlist)
+}
+
 #[utoipa::path(
     get,
     path = "/api/playlists",
@@ -144,21 +187,7 @@ pub(crate) async fn get_playlist(
     Path(id): Path<Uuid>,
     auth: Option<AuthUser>,
 ) -> Result<Json<PlaylistResponse>, ApiError> {
-    let playlist = queries::playlists::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-
-    if !playlist.is_public {
-        let can_view = auth.as_ref().is_some_and(|u| {
-            playlist.created_by == Some(u.user_id)
-                || u.capabilities
-                    .contains(capabilities::PLAYLISTS_VIEW_PRIVATE)
-        });
-        if !can_view {
-            return Err(ApiError::Forbidden);
-        }
-    }
-
+    let playlist = get_viewable_playlist(&state.pool, id, &auth).await?;
     Ok(Json(convert::playlist_response(playlist)?))
 }
 
@@ -238,17 +267,7 @@ pub(crate) async fn update_playlist(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdatePlaylistRequest>,
 ) -> Result<Json<PlaylistResponse>, ApiError> {
-    let existing = queries::playlists::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-
-    let can_manage = existing.created_by == Some(auth.user_id)
-        || auth
-            .capabilities
-            .contains(capabilities::PLAYLISTS_MANAGE_ANY);
-    if !can_manage {
-        return Err(ApiError::Forbidden);
-    }
+    let existing = get_manageable_playlist(&state.pool, id, &auth).await?;
     if existing.kind == PlaylistKind::Favorites.as_str() {
         return Err(ApiError::BadRequest(
             "favorites playlists cannot be edited".to_owned(),
@@ -278,6 +297,7 @@ pub(crate) async fn update_playlist(
     params(("id" = Uuid, Path, description = "Playlist ID")),
     responses(
         (status = 204, description = "Deleted"),
+        (status = 400, description = "A favorites playlist", body = ErrorResponse),
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Not found", body = ErrorResponse),
@@ -290,16 +310,11 @@ pub(crate) async fn delete_playlist(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    let playlist = queries::playlists::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-
-    let can_manage = playlist.created_by == Some(auth.user_id)
-        || auth
-            .capabilities
-            .contains(capabilities::PLAYLISTS_MANAGE_ANY);
-    if !can_manage {
-        return Err(ApiError::Forbidden);
+    let playlist = get_manageable_playlist(&state.pool, id, &auth).await?;
+    if playlist.kind == PlaylistKind::Favorites.as_str() {
+        return Err(ApiError::BadRequest(
+            "favorites playlists cannot be deleted".to_owned(),
+        ));
     }
 
     queries::playlists::delete(&state.pool, id).await?;
@@ -312,6 +327,7 @@ pub(crate) async fn delete_playlist(
     params(("id" = Uuid, Path, description = "Playlist ID")),
     responses(
         (status = 200, description = "Ordered performances in this playlist", body = Vec<PlaylistEntry>),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "playlists"
@@ -319,10 +335,9 @@ pub(crate) async fn delete_playlist(
 pub(crate) async fn list_playlist_performances(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
+    auth: Option<AuthUser>,
 ) -> Result<Json<Vec<PlaylistEntry>>, ApiError> {
-    queries::playlists::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    get_viewable_playlist(&state.pool, id, &auth).await?;
 
     let rows = queries::playlists::get_performances_in_playlist(&state.pool, id).await?;
     let added_ats: Vec<_> = rows.iter().map(|r| r.added_at).collect();
@@ -346,18 +361,20 @@ pub(crate) async fn list_playlist_performances(
     responses(
         (status = 204, description = "Performances added"),
         (status = 400, description = "Playlist would exceed the 1000-entry limit", body = ErrorResponse),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Playlist not found", body = ErrorResponse),
     ),
-    tag = "playlists"
+    tag = "playlists",
+    security(("session" = []))
 )]
 pub(crate) async fn add_playlist_performances(
     State(state): State<AppState>,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
     Json(req): Json<AddPerformancesRequest>,
 ) -> Result<StatusCode, ApiError> {
-    let playlist = queries::playlists::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    let playlist = get_manageable_playlist(&state.pool, id, &auth).await?;
     if playlist.performance_count + req.performance_ids.len() as i64 > 1000 {
         return Err(ApiError::BadRequest(
             "playlist would exceed the 1000-entry limit".to_owned(),
@@ -375,18 +392,20 @@ pub(crate) async fn add_playlist_performances(
     request_body = RemovePerformancesRequest,
     responses(
         (status = 204, description = "Performances removed"),
+        (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Playlist not found", body = ErrorResponse),
     ),
-    tag = "playlists"
+    tag = "playlists",
+    security(("session" = []))
 )]
 pub(crate) async fn remove_playlist_performances(
     State(state): State<AppState>,
+    auth: AuthUser,
     Path(id): Path<Uuid>,
     Json(req): Json<RemovePerformancesRequest>,
 ) -> Result<StatusCode, ApiError> {
-    queries::playlists::get_by_id(&state.pool, id)
-        .await?
-        .ok_or(ApiError::NotFound)?;
+    get_manageable_playlist(&state.pool, id, &auth).await?;
     queries::playlists::remove_performances(&state.pool, id, &req.performance_ids).await?;
     Ok(StatusCode::NO_CONTENT)
 }
