@@ -13,7 +13,7 @@ export function PlaylistDetailPage() {
   const { data: entries, isLoading: entriesLoading } = usePlaylistEntries(id!);
   const deletePlaylist = useDeletePlaylist();
 
-  if (!playlistLoading && playlist === null) {
+  if (!playlistLoading && !playlist) {
     return <div className="page-empty">Playlist not found.</div>;
   }
 
