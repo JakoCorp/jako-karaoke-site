@@ -1,5 +1,6 @@
 import { createBrowserRouter } from "react-router";
 
+import { AboutPage } from "@/features/about";
 import { AdminPage } from "@/features/admin";
 import { ArtistDetailPage, ArtistsPage } from "@/features/artists";
 import { FavoritesPage } from "@/features/favorites";
@@ -22,6 +23,7 @@ export const router = createBrowserRouter([
     errorElement: <RootErrorBoundary />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "about/:slug?", element: <AboutPage /> },
       { path: "admin", element: <AdminPage /> },
       { path: "artist/:id", element: <ArtistDetailPage /> },
       { path: "artists", element: <ArtistsPage /> },

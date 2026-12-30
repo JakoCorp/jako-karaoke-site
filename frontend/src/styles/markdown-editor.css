@@ -1,0 +1,77 @@
+@utility markdown-editor {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  container-type: inline-size;
+
+  &[data-view="write"] .markdown-editor-preview,
+  &[data-view="preview"] .markdown-editor-input {
+    @container (width < 48rem) {
+      display: none;
+    }
+  }
+}
+
+@utility markdown-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+@utility markdown-editor-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.375rem;
+  background: var(--color-subtle);
+  font-size: 0.8125rem;
+  color: var(--color-fg);
+  cursor: pointer;
+
+  &:not(:disabled):hover {
+    opacity: 0.85;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-fg);
+    outline-offset: 2px;
+  }
+}
+
+@utility markdown-editor-view-btn {
+  @container (width >= 48rem) {
+    display: none;
+  }
+}
+
+@utility markdown-editor-panes {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
+  height: 32rem;
+
+  @container (width >= 48rem) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@utility markdown-editor-input {
+  height: 100%;
+  font-family: monospace;
+  line-height: 1.6;
+  resize: none;
+}
+
+@utility markdown-editor-preview {
+  min-width: 0;
+  overflow-y: auto;
+}
