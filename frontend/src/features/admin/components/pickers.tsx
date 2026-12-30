@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { TagResponse } from "@/api/tags";
+import { useAuthStore } from "@/store/auth";
 
 export type TagAssignment<K extends string> =
   | { type: "existing"; tagId: string; kind: K }
@@ -23,6 +24,7 @@ export function TagPicker<K extends string>({
   onRemove: (key: string) => void;
   onKindChange: (key: string, kind: K) => void;
 }) {
+  const canManageTags = useAuthStore((state) => state.hasCapability("tags:manage_any"));
   const [search, setSearch] = useState("");
 
   const existingIds = selected
@@ -39,6 +41,7 @@ export function TagPicker<K extends string>({
 
   const searchTrimmed = search.trim();
   const canCreate =
+    canManageTags &&
     searchTrimmed !== "" &&
     !allTags.some((tag) => tag.name.toLowerCase() === searchTrimmed.toLowerCase()) &&
     !pendingNames.includes(searchTrimmed.toLowerCase());
