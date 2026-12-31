@@ -1,4 +1,5 @@
 use chrono::NaiveDate;
+use db::error::DbError;
 use db::models::asset::NewExternalAsset;
 use db::models::performance::NewPerformance;
 use db::models::performance_video::NewPerformanceVideo;
@@ -35,16 +36,13 @@ async fn video_link_lifecycle(pool: PgPool) {
     .await
     .unwrap();
 
-    let linked = performance_videos::link(
-        &mut conn,
-        performance.id,
-        &NewPerformanceVideo {
-            asset_id: asset.id,
-            kind: "clip".to_string(),
-        },
-    )
-    .await
-    .unwrap();
+    let clip = NewPerformanceVideo {
+        asset_id: asset.id,
+        kind: "clip".to_string(),
+    };
+    let linked = performance_videos::link(&mut conn, performance.id, &clip)
+        .await
+        .unwrap();
     assert_eq!(linked.asset_id, asset.id);
     assert_eq!(linked.kind, "clip");
     assert_eq!(linked.title.as_deref(), Some("clip_a"));
@@ -52,6 +50,8 @@ async fn video_link_lifecycle(pool: PgPool) {
         linked.external_url.as_deref(),
         Some("https://youtube.com/watch?v=abc")
     );
+    let duplicate = performance_videos::link(&mut conn, performance.id, &clip).await;
+    assert!(matches!(duplicate, Err(DbError::Conflict)));
 
     assert!(
         performance_videos::update_kind(&pool, performance.id, asset.id, "vod")

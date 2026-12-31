@@ -42,6 +42,7 @@ pub(crate) struct ImageUpload {
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Artist not found", body = ErrorResponse),
+        (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "artists",
     security(("session" = []))

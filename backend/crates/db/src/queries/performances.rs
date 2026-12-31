@@ -9,7 +9,7 @@ use chrono::NaiveDate;
 use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
-use crate::error::DbError;
+use crate::error::{DbError, map_write_error};
 use crate::filter::{Clause, Subject, push_clauses};
 use crate::models::artist::Artist;
 use crate::models::performance::{NewPerformance, Performance, UpdatePerformance};
@@ -254,6 +254,9 @@ pub async fn get_songs_batch(
 }
 
 /// Inserts a new performance and returns the created row.
+///
+/// Returns [`DbError::Conflict`] if a performance with the same date, stream number and
+/// performance number already exists.
 pub async fn create(conn: &mut PgConnection, new: &NewPerformance) -> Result<Performance> {
     sqlx::query_as::<_, Performance>(concat!(
         "INSERT INTO performances \
@@ -270,10 +273,13 @@ pub async fn create(conn: &mut PgConnection, new: &NewPerformance) -> Result<Per
     .bind(new.performance_number)
     .fetch_one(conn)
     .await
-    .map_err(DbError::from)
+    .map_err(map_write_error)
 }
 
 /// Updates a performance's mutable fields. Returns `None` if the ID does not exist.
+///
+/// Returns [`DbError::Conflict`] if the new date, stream number and performance number are
+/// already taken by another performance.
 pub async fn update(
     conn: &mut PgConnection,
     id: Uuid,
@@ -294,7 +300,7 @@ pub async fn update(
     .bind(id)
     .fetch_optional(conn)
     .await
-    .map_err(DbError::from)
+    .map_err(map_write_error)
 }
 
 /// Sets the `lyrics_id` foreign key on a performance, or clears it with `None`.

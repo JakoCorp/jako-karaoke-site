@@ -6,6 +6,13 @@ server {
 
     # Largest upload. The backend enforces each route's own limit.
     client_max_body_size ${MAX_UPLOAD_MB}m;
+    error_page 413 @file_too_large;
+    location @file_too_large {
+        default_type application/json;
+        add_header Access-Control-Allow-Origin $http_origin always;
+        add_header Access-Control-Allow-Credentials true always;
+        return 413 '{"error":"file too large"}';
+    }
 
     location / {
         proxy_pass http://backend:3000;

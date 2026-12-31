@@ -102,8 +102,9 @@ pub(crate) async fn update_me(
     request_body(content = AvatarUpload, content_type = "multipart/form-data"),
     responses(
         (status = 200, description = "Avatar replaced", body = MeResponse),
-        (status = 400, description = "Missing, oversized or unsupported image", body = ErrorResponse),
+        (status = 400, description = "Missing or unsupported image", body = ErrorResponse),
         (status = 401, description = "Unauthorized", body = ErrorResponse),
+        (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "auth",
     security(("session" = []))

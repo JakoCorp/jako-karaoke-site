@@ -3,7 +3,7 @@
 use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
-use crate::error::DbError;
+use crate::error::{DbError, map_write_error};
 use crate::models::asset::Asset;
 use crate::models::page::{NewPage, Page, PageSummaryRow, UpdatePage};
 
@@ -14,14 +14,6 @@ macro_rules! page_columns {
     () => {
         "id, category, slug, title, content, is_published, content_updated_at"
     };
-}
-
-/// Maps a unique index violation to [`DbError::Conflict`].
-fn map_write_error(error: sqlx::Error) -> DbError {
-    match error {
-        sqlx::Error::Database(ref db) if db.is_unique_violation() => DbError::Conflict,
-        other => DbError::Sqlx(other),
-    }
 }
 
 /// Returns the pages of a category in display order, without their content.

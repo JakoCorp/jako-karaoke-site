@@ -19,3 +19,11 @@ pub enum DbError {
     #[error("unique constraint violated")]
     Conflict,
 }
+
+/// Maps a unique index violation to [`DbError::Conflict`].
+pub(crate) fn map_write_error(error: sqlx::Error) -> DbError {
+    match error {
+        sqlx::Error::Database(ref db) if db.is_unique_violation() => DbError::Conflict,
+        other => DbError::Sqlx(other),
+    }
+}

@@ -3,7 +3,7 @@
 use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
-use crate::error::DbError;
+use crate::error::{DbError, map_write_error};
 use crate::filter::{Clause, Subject, push_clauses};
 use crate::models::artwork::{Artwork, NewArtwork, UpdateArtwork};
 use crate::queries::artwork_favorites::FAVORITE_COUNT_EXPR;
@@ -18,14 +18,6 @@ macro_rules! artwork_columns {
         "id, created_by, title, description, media, asset_id, sample_asset_id, \
          thumbnail_asset_id, width, height"
     };
-}
-
-/// Maps a unique index violation to [`DbError::Conflict`].
-fn map_write_error(error: sqlx::Error) -> DbError {
-    match error {
-        sqlx::Error::Database(ref db) if db.is_unique_violation() => DbError::Conflict,
-        other => DbError::Sqlx(other),
-    }
 }
 
 /// Fetches an artwork by ID.
