@@ -45,7 +45,7 @@ pub(crate) struct ImageUpload {
         (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "songs",
-    security(("session" = []))
+    security(("session" = [capabilities::SONGS_MANAGE_ANY]))
 )]
 pub(crate) async fn upload_song_image(
     State(state): State<AppState>,
@@ -100,7 +100,7 @@ pub(crate) async fn upload_song_image(
         (status = 404, description = "Song not found", body = ErrorResponse),
     ),
     tag = "songs",
-    security(("session" = []))
+    security(("session" = [capabilities::SONGS_MANAGE_ANY]))
 )]
 pub(crate) async fn link_song_image(
     State(state): State<AppState>,
@@ -159,7 +159,7 @@ pub(crate) async fn link_song_image(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "songs",
-    security(("session" = []))
+    security(("session" = [capabilities::SONGS_MANAGE_ANY]))
 )]
 pub(crate) async fn update_song_image_kind(
     State(state): State<AppState>,
@@ -204,7 +204,7 @@ pub(crate) async fn update_song_image_kind(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "songs",
-    security(("session" = []))
+    security(("session" = [capabilities::SONGS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_song_image(
     State(state): State<AppState>,

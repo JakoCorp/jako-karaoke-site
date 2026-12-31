@@ -61,7 +61,7 @@ fn parse_video_kind(kind: &str) -> Result<&'static str, ApiError> {
         (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn upload_video(
     State(state): State<AppState>,
@@ -116,7 +116,7 @@ pub(crate) async fn upload_video(
         (status = 404, description = "Performance not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn add_video_link(
     State(state): State<AppState>,
@@ -172,7 +172,7 @@ pub(crate) async fn add_video_link(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn update_video_kind(
     State(state): State<AppState>,
@@ -212,7 +212,7 @@ pub(crate) async fn update_video_kind(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_video(
     State(state): State<AppState>,

@@ -15,6 +15,7 @@ use crate::{auth::middleware::AuthUser, convert, error::ApiError, state::AppStat
 #[utoipa::path(
     get,
     path = "/api/users/{id}/favorites/performances",
+    description = "Requires being the user or `favorites:view_any`.",
     params(("id" = Uuid, Path, description = "User ID")),
     responses(
         (status = 200, description = "Ordered performances in this user's favorites playlist.", body = Vec<PlaylistEntry>),

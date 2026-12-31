@@ -98,11 +98,13 @@ async fn hydrate(pool: &PgPool, page: Page) -> Result<PageResponse, ApiError> {
 #[utoipa::path(
     get,
     path = "/api/pages",
+    description = "Unpublished pages are only included with `pages:manage_any`.",
     params(PageListParams),
     responses(
-        (status = 200, description = "Pages of the category in display order. Unpublished pages are only included for users with sufficient permissions.", body = Vec<PageSummary>),
+        (status = 200, description = "Pages of the category in display order", body = Vec<PageSummary>),
     ),
-    tag = "pages"
+    tag = "pages",
+    security((), ("session" = []))
 )]
 pub(crate) async fn list_pages(
     State(state): State<AppState>,
@@ -121,12 +123,14 @@ pub(crate) async fn list_pages(
 #[utoipa::path(
     get,
     path = "/api/pages/{id}",
+    description = "Unpublished pages require `pages:manage_any`.",
     params(("id" = Uuid, Path, description = "Page ID")),
     responses(
         (status = 200, description = "Page detail", body = PageResponse),
         (status = 404, description = "Not found or unpublished", body = ErrorResponse),
     ),
-    tag = "pages"
+    tag = "pages",
+    security((), ("session" = []))
 )]
 pub(crate) async fn get_page(
     State(state): State<AppState>,
@@ -152,7 +156,7 @@ pub(crate) async fn get_page(
         (status = 409, description = "The category already has a page with this slug", body = ErrorResponse),
     ),
     tag = "pages",
-    security(("session" = []))
+    security(("session" = [capabilities::PAGES_MANAGE_ANY]))
 )]
 pub(crate) async fn create_page(
     State(state): State<AppState>,
@@ -196,7 +200,7 @@ pub(crate) async fn create_page(
         (status = 409, description = "The category already has a page with this slug", body = ErrorResponse),
     ),
     tag = "pages",
-    security(("session" = []))
+    security(("session" = [capabilities::PAGES_MANAGE_ANY]))
 )]
 pub(crate) async fn update_page(
     State(state): State<AppState>,
@@ -246,7 +250,7 @@ pub(crate) async fn update_page(
         (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
     tag = "pages",
-    security(("session" = []))
+    security(("session" = [capabilities::PAGES_MANAGE_ANY]))
 )]
 pub(crate) async fn reorder_pages(
     State(state): State<AppState>,
@@ -275,7 +279,7 @@ pub(crate) async fn reorder_pages(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "pages",
-    security(("session" = []))
+    security(("session" = [capabilities::PAGES_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_page(
     State(state): State<AppState>,

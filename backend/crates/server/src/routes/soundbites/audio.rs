@@ -43,7 +43,7 @@ pub(crate) struct SoundbiteAudioUpload {
         (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "soundbites",
-    security(("session" = []))
+    security(("session" = [capabilities::SOUNDBITES_MANAGE_ANY]))
 )]
 pub(crate) async fn upload_soundbite_audio(
     State(state): State<AppState>,

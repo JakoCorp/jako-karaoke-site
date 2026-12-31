@@ -44,7 +44,7 @@ pub(crate) struct PageImageUpload {
         (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "pages",
-    security(("session" = []))
+    security(("session" = [capabilities::PAGES_MANAGE_ANY]))
 )]
 pub(crate) async fn upload_page_image(
     State(state): State<AppState>,

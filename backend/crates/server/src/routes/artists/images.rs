@@ -45,7 +45,7 @@ pub(crate) struct ImageUpload {
         (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn upload_artist_image(
     State(state): State<AppState>,
@@ -101,7 +101,7 @@ pub(crate) async fn upload_artist_image(
         (status = 404, description = "Artist not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn link_artist_image(
     State(state): State<AppState>,
@@ -159,7 +159,7 @@ pub(crate) async fn link_artist_image(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn update_artist_image_kind(
     State(state): State<AppState>,
@@ -202,7 +202,7 @@ pub(crate) async fn update_artist_image_kind(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_artist_image(
     State(state): State<AppState>,

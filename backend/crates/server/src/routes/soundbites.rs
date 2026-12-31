@@ -203,7 +203,7 @@ pub(crate) async fn list_soundbites(
         (status = 409, description = "A soundbite already has this date, stream number and soundbite number", body = ErrorResponse),
     ),
     tag = "soundbites",
-    security(("session" = []))
+    security(("session" = [capabilities::SOUNDBITES_MANAGE_ANY]))
 )]
 pub(crate) async fn create_soundbite(
     State(state): State<AppState>,
@@ -252,7 +252,7 @@ pub(crate) async fn create_soundbite(
         (status = 409, description = "A soundbite already has this date, stream number and soundbite number", body = ErrorResponse),
     ),
     tag = "soundbites",
-    security(("session" = []))
+    security(("session" = [capabilities::SOUNDBITES_MANAGE_ANY]))
 )]
 pub(crate) async fn update_soundbite(
     State(state): State<AppState>,
@@ -297,7 +297,7 @@ pub(crate) async fn update_soundbite(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "soundbites",
-    security(("session" = []))
+    security(("session" = [capabilities::SOUNDBITES_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_soundbite(
     State(state): State<AppState>,

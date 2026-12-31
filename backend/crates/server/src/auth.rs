@@ -223,7 +223,7 @@ async fn claim(
         (status = 204, description = "Not signed in"),
     ),
     tag = "auth",
-    security(("session" = []))
+    security((), ("session" = []))
 )]
 pub(crate) async fn me(
     State(state): State<AppState>,

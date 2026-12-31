@@ -23,7 +23,7 @@ pub fn router() -> Router<AppState> {
         (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
     tag = "capabilities",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn list_capabilities(auth: AuthUser) -> Result<Json<Vec<String>>, ApiError> {
     auth.require(capabilities::CAPABILITIES_MANAGE)?;

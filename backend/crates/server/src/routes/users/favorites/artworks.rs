@@ -22,6 +22,7 @@ use crate::{
 #[utoipa::path(
     get,
     path = "/api/users/{id}/favorites/artworks",
+    description = "Requires being the user or `favorites:view_any`.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         ArtworkListParams,
@@ -48,6 +49,7 @@ pub(crate) async fn list_user_favorite_artworks(
 #[utoipa::path(
     get,
     path = "/api/users/{id}/favorites/artworks/ids",
+    description = "Requires being the user or `favorites:view_any`.",
     params(("id" = Uuid, Path, description = "User ID")),
     responses(
         (status = 200, description = "IDs of every artwork this user marked as favorite", body = Vec<Uuid>),
@@ -71,6 +73,7 @@ pub(crate) async fn list_user_favorite_artwork_ids(
 #[utoipa::path(
     put,
     path = "/api/users/{id}/favorites/artworks/{artwork_id}",
+    description = "Requires being the user.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         ("artwork_id" = Uuid, Path, description = "Artwork ID"),
@@ -100,6 +103,7 @@ pub(crate) async fn add_user_favorite_artwork(
 #[utoipa::path(
     delete,
     path = "/api/users/{id}/favorites/artworks/{artwork_id}",
+    description = "Requires being the user.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         ("artwork_id" = Uuid, Path, description = "Artwork ID"),

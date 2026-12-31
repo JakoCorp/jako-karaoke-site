@@ -50,7 +50,7 @@ pub(crate) struct PerformancePlayerListParams {
         (status = 404, description = "Performance not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn list_performance_plays(
     State(state): State<AppState>,

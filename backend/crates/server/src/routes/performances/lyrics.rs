@@ -73,7 +73,7 @@ pub(crate) async fn get_performance_lyrics(
         (status = 404, description = "Performance not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn put_performance_lyrics(
     State(state): State<AppState>,
@@ -119,7 +119,7 @@ pub(crate) async fn put_performance_lyrics(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_performance_lyrics(
     State(state): State<AppState>,

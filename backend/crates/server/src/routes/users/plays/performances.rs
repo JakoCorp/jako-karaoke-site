@@ -31,7 +31,7 @@ use crate::{
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn list_user_performance_plays(
     State(state): State<AppState>,
@@ -84,7 +84,7 @@ pub(crate) async fn list_user_performance_plays(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_user_performance_plays(
     State(state): State<AppState>,
@@ -113,7 +113,7 @@ pub(crate) async fn delete_user_performance_plays(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_user_plays_on_performance(
     State(state): State<AppState>,

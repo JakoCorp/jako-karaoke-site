@@ -216,7 +216,7 @@ pub(crate) struct UserSearchParams {
         (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn search_users(
     State(state): State<AppState>,
@@ -254,7 +254,7 @@ pub(crate) async fn search_users(
         (status = 409, description = "Username already taken", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn update_user(
     State(state): State<AppState>,
@@ -300,7 +300,7 @@ pub(crate) async fn update_user(
         (status = 409, description = "User is already suspended", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn suspend_user(
     State(state): State<AppState>,
@@ -341,7 +341,7 @@ pub(crate) async fn suspend_user(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn unsuspend_user(
     State(state): State<AppState>,
@@ -368,7 +368,7 @@ pub(crate) async fn unsuspend_user(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn list_user_suspensions(
     State(state): State<AppState>,
@@ -388,12 +388,14 @@ pub(crate) async fn list_user_suspensions(
 #[utoipa::path(
     get,
     path = "/api/users/{id}/playlists",
+    description = "Private playlists are only included for their owner or with `playlists:view_private`. Favorites are only included when filtering by that kind, for their owner or with `favorites:view_any`.",
     params(("id" = Uuid, Path, description = "User ID"), PlaylistListParams),
     responses(
-        (status = 200, description = "Playlists for this user. Returns all playlists when viewing your own profile or with sufficient permissions, otherwise public only. Favorites are only returned to their owner when filtering by that kind.", body = PagedResponse<PlaylistResponse>),
+        (status = 200, description = "Paged list of this user's playlists", body = PagedResponse<PlaylistResponse>),
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
-    tag = "users"
+    tag = "users",
+    security((), ("session" = []))
 )]
 pub(crate) async fn list_user_playlists(
     State(state): State<AppState>,
@@ -438,12 +440,13 @@ pub(crate) async fn list_user_playlists(
 #[utoipa::path(
     get,
     path = "/api/users/{id}/playlists/containing/{performance_id}",
+    description = "Requires being the user or `playlists:view_private`. Favorites are only included for their owner or with `favorites:view_any`.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         ("performance_id" = Uuid, Path, description = "Performance ID"),
     ),
     responses(
-        (status = 200, description = "IDs of this user's playlists that contain the given performance. Favorites are only returned to their owner.", body = Vec<Uuid>),
+        (status = 200, description = "IDs of this user's playlists that contain the given performance", body = Vec<Uuid>),
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
@@ -483,7 +486,7 @@ pub(crate) async fn get_user_playlists_containing_performance(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn list_user_capabilities(
     State(state): State<AppState>,
@@ -511,7 +514,7 @@ pub(crate) async fn list_user_capabilities(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn grant_capability(
     State(state): State<AppState>,
@@ -552,7 +555,7 @@ pub(crate) async fn grant_capability(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::CAPABILITIES_MANAGE]))
 )]
 pub(crate) async fn revoke_capability(
     State(state): State<AppState>,
