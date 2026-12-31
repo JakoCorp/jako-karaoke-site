@@ -30,6 +30,7 @@ services:
 
       - STORAGE_PATH=/data/storage
       - STORAGE_BASE_URL=${STORAGE_BASE_URL:-https://${FILES_DOMAIN:-files.${DOMAIN:-localhost}}}
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-100}
       - BACKUP_PATH=/data/backups
       - BACKUP_SCHEDULE_ENABLED=${BACKUP_SCHEDULE_ENABLED:-}
       - BACKUP_SCHEDULE=${BACKUP_SCHEDULE:-}
@@ -80,6 +81,7 @@ services:
       - SITE_DOMAIN=${SITE_DOMAIN:-${DOMAIN:-localhost}}
       - API_DOMAIN=${API_DOMAIN:-api.${DOMAIN:-localhost}}
       - FILES_DOMAIN=${FILES_DOMAIN:-files.${DOMAIN:-localhost}}
+      - MAX_UPLOAD_MB=${MAX_UPLOAD_MB:-100}
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/templates:/etc/nginx/templates:ro

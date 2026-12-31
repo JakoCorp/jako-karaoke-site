@@ -2,10 +2,10 @@
 
 use axum::{
     Json,
+    body::Bytes,
     extract::{Multipart, Path, State},
     http::StatusCode,
 };
-use sha2::{Digest, Sha256};
 use tracing::error;
 use uuid::Uuid;
 
@@ -15,12 +15,16 @@ use api_types::{
 };
 use db::{
     error::DbError,
-    models::{NewExternalAsset, NewInternalAsset, NewPerformanceVideo},
+    models::{NewExternalAsset, NewPerformanceVideo},
     queries,
 };
 
 use crate::{
-    assets, auth::middleware::AuthUser, capabilities, convert, error::ApiError, media,
+    assets::{self, NewFile},
+    auth::middleware::AuthUser,
+    capabilities, convert,
+    error::ApiError,
+    media::{self, MediaKind},
     state::AppState,
 };
 
@@ -38,7 +42,7 @@ pub(crate) struct VideoUpload {
 }
 
 struct VideoFields {
-    data: Vec<u8>,
+    data: Bytes,
     content_type: String,
     filename: Option<String>,
     kind: String,
@@ -48,7 +52,7 @@ struct VideoFields {
 }
 
 async fn read_video_fields(multipart: &mut Multipart) -> Result<VideoFields, ApiError> {
-    let mut data: Option<Vec<u8>> = None;
+    let mut data: Option<Bytes> = None;
     let mut content_type = String::new();
     let mut filename: Option<String> = None;
     let mut kind: Option<String> = None;
@@ -67,11 +71,10 @@ async fn read_video_fields(multipart: &mut Multipart) -> Result<VideoFields, Api
                     .unwrap_or("application/octet-stream")
                     .to_string();
                 filename = field.file_name().map(str::to_string);
-                let bytes = field.bytes().await.map_err(|e| {
+                data = Some(field.bytes().await.map_err(|e| {
                     error!("multipart read error: {e:?}");
                     ApiError::BadRequest(e.to_string())
-                })?;
-                data = Some(bytes.to_vec());
+                })?);
             }
             Some("kind") => {
                 kind = Some(field.text().await.map_err(|e| {
@@ -166,33 +169,34 @@ pub(crate) async fn upload_video(
     let fields = read_video_fields(&mut multipart).await?;
     let kind = parse_video_kind(&fields.kind)?;
     let title = fields.title.or_else(|| fields.filename.clone());
-    let ext = media::resolve_ext(
-        media::MediaKind::Video,
+    let extension = media::resolve_ext(
+        MediaKind::Video,
         &fields.content_type,
         fields.filename.as_deref(),
     )?;
-    let hash = hex::encode(Sha256::digest(&fields.data));
+    let hash = assets::content_hash(fields.data.clone()).await?;
 
-    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
-    let asset = if let Some(existing) = queries::assets::get_by_hash(&state.pool, &hash).await? {
-        existing
-    } else {
-        let saved = state.store.save("video", ext, &fields.data).await?;
-        queries::assets::create_internal(
-            &mut conn,
-            &NewInternalAsset {
-                title,
-                credits: fields.credits,
-                source_url: fields.source_url,
-                hash,
-                storage_url: saved.storage_url,
-                internal_path: Some(saved.internal_path),
-                length: None,
-            },
-        )
-        .await?
+    let asset = match queries::assets::get_by_hash(&state.pool, &hash).await? {
+        Some(existing) => existing,
+        None => {
+            assets::store_file(
+                &state,
+                NewFile {
+                    subfolder: "video",
+                    extension,
+                    data: &fields.data,
+                    hash,
+                    title,
+                    credits: fields.credits,
+                    source_url: fields.source_url,
+                    length: None,
+                },
+            )
+            .await?
+        }
     };
 
+    let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
     let row = queries::performance_videos::link(
         &mut conn,
         id,

@@ -2,6 +2,7 @@
 
 use axum::{
     Json,
+    body::Bytes,
     extract::{Multipart, Path, State},
     http::StatusCode,
 };
@@ -46,7 +47,7 @@ struct AudioFields {
 }
 
 async fn read_audio_fields(multipart: &mut Multipart) -> Result<AudioFields, ApiError> {
-    let mut data: Option<Vec<u8>> = None;
+    let mut data: Option<Bytes> = None;
     let mut content_type = String::new();
     let mut filename: Option<String> = None;
     let mut kind: Option<String> = None;
@@ -65,11 +66,10 @@ async fn read_audio_fields(multipart: &mut Multipart) -> Result<AudioFields, Api
                     .unwrap_or("application/octet-stream")
                     .to_string();
                 filename = field.file_name().map(str::to_string);
-                let bytes = field.bytes().await.map_err(|e| {
+                data = Some(field.bytes().await.map_err(|e| {
                     error!("multipart read error: {e:?}");
                     ApiError::BadRequest(e.to_string())
-                })?;
-                data = Some(bytes.to_vec());
+                })?);
             }
             Some("kind") => {
                 kind = Some(field.text().await.map_err(|e| {

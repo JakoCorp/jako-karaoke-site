@@ -1,5 +1,6 @@
 //! Lifecycle helpers for stored assets shared across routes.
 
+use axum::body::Bytes;
 use db::{
     error::DbError,
     models::{Asset, NewInternalAsset},
@@ -17,7 +18,7 @@ use crate::{
 
 /// An uploaded audio file with its optional attribution fields.
 pub(crate) struct UploadedAudio {
-    pub data: Vec<u8>,
+    pub data: Bytes,
     pub content_type: String,
     pub filename: Option<String>,
     pub title: Option<String>,
@@ -36,6 +37,13 @@ pub(crate) struct NewFile<'a> {
     pub credits: Option<String>,
     pub source_url: Option<String>,
     pub length: Option<i32>,
+}
+
+/// Hashes on a blocking thread.
+pub(crate) async fn content_hash(data: Bytes) -> Result<String, ApiError> {
+    tokio::task::spawn_blocking(move || hex::encode(Sha256::digest(&data)))
+        .await
+        .map_err(|e| ApiError::Internal(format!("hashing task failed: {e}")))
 }
 
 /// Writes a file to the file store and records it as an internal asset.
@@ -88,7 +96,7 @@ pub(crate) async fn save_audio(
         &upload.content_type,
         upload.filename.as_deref(),
     )?;
-    let hash = hex::encode(Sha256::digest(&upload.data));
+    let hash = content_hash(upload.data.clone()).await?;
 
     if let Some(existing) = queries::assets::get_by_hash(&state.pool, &hash).await? {
         return Ok(existing);

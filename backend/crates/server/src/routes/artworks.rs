@@ -48,8 +48,6 @@ use crate::{
 };
 use params::{ArtworkListParams, ArtworkSort};
 
-const MAX_UPLOAD_BYTES: usize = 100 * 1024 * 1024;
-
 /// Most values listed per field for the tags of a page.
 const PAGE_TAG_VALUES_PER_GROUP: u32 = 20;
 
@@ -103,12 +101,12 @@ pub(crate) struct ArtworkUploadForm {
     pub source_url: Option<String>,
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router(max_upload_bytes: usize) -> Router<AppState> {
     Router::new()
         .route(
             "/",
             get(list_artworks)
-                .merge(post(create_artwork).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))),
+                .merge(post(create_artwork).layer(DefaultBodyLimit::max(max_upload_bytes))),
         )
         .route("/link", post(link_artwork))
         .route(

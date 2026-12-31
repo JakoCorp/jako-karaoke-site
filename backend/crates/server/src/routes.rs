@@ -63,11 +63,17 @@ pub fn build_router(state: AppState) -> Router {
         .allow_headers([CONTENT_TYPE]);
     let router = Router::new()
         .nest("/api/artists", artists::router())
-        .nest("/api/artworks", artworks::router())
+        .nest(
+            "/api/artworks",
+            artworks::router(state.config.max_upload_bytes),
+        )
         .nest("/api/capabilities", capabilities::router())
         .nest("/api/filters", filters::router())
         .nest("/api/pages", pages::router())
-        .nest("/api/performances", performances::router())
+        .nest(
+            "/api/performances",
+            performances::router(state.config.max_upload_bytes),
+        )
         .nest("/api/playlists", playlists::router())
         .nest("/api/songs", songs::router())
         .nest("/api/soundbites", soundbites::router())

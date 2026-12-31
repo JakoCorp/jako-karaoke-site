@@ -25,6 +25,7 @@ Create a `.env` file at the repo root with the following:
 | `BACKEND_URL` | Overrides the derived `https://${API_DOMAIN}` if set. |
 | `FILES_DOMAIN` | Public domain for uploaded media. Defaults to `files.${DOMAIN}`. |
 | `STORAGE_BASE_URL` | Overrides the derived `https://${FILES_DOMAIN}` if set. |
+| `MAX_UPLOAD_MB` | Largest upload in MB. Keep it within the limit of your CDN. Defaults to `100`. |
 | `BACKEND_RUST_LOG` | Overrides logger settings for the `backend` if set. |
 | `GIT_COMMIT` | Commit hash built into the backend image and recorded in backups. Defaults to `unknown`. Usually passed on the command line (see Run). |
 | `BACKUP_SCHEDULE_ENABLED` | Set to `true` to take scheduled backups (see Backups). Defaults to off. |
@@ -46,6 +47,7 @@ DISCORD_CLIENT_SECRET=
 
 # Optional
 GOOGLE_API_KEY=
+MAX_UPLOAD_MB=
 
 # Scheduled backups (optional)
 BACKUP_SCHEDULE_ENABLED=
