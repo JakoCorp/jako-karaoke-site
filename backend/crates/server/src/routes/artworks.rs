@@ -357,12 +357,7 @@ pub(crate) async fn create_artwork(
     auth: AuthUser,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<ArtworkResponse>), ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::ARTWORKS_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTWORKS_MANAGE_ANY)?;
     let upload = read_upload(&mut multipart).await?;
     let artwork = artworks::create_from_upload(&state, auth.user_id, upload).await?;
     Ok((
@@ -390,12 +385,7 @@ pub(crate) async fn link_artwork(
     auth: AuthUser,
     Json(req): Json<LinkArtworkRequest>,
 ) -> Result<(StatusCode, Json<ArtworkResponse>), ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::ARTWORKS_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTWORKS_MANAGE_ANY)?;
     let link = ArtworkLink {
         external_url: req.external_url.trim().to_string(),
         title: optional_text(req.title.as_deref(), validate_title)?,
@@ -428,12 +418,7 @@ pub(crate) async fn update_artwork(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateArtworkRequest>,
 ) -> Result<Json<ArtworkResponse>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::ARTWORKS_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTWORKS_MANAGE_ANY)?;
     let title = optional_text(req.title.as_deref(), validate_title)?;
     let description = optional_text(req.description.as_deref(), |_| Ok(()))?;
     let source_url = optional_text(req.source_url.as_deref(), validate_source_url)?;
@@ -468,12 +453,7 @@ pub(crate) async fn delete_artwork(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::ARTWORKS_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTWORKS_MANAGE_ANY)?;
     let artwork = queries::artworks::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

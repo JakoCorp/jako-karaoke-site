@@ -53,9 +53,7 @@ pub(crate) async fn upload_song_image(
     Path(id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<SongImageInfo>), ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     queries::songs::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -110,9 +108,7 @@ pub(crate) async fn link_song_image(
     Path(id): Path<Uuid>,
     Json(body): Json<AddSongImageLinkRequest>,
 ) -> Result<(StatusCode, Json<SongImageInfo>), ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     queries::songs::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -171,9 +167,7 @@ pub(crate) async fn update_song_image_kind(
     Path((id, asset_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateSongImageRequest>,
 ) -> Result<Json<SongImageInfo>, ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
 
     let kind: SongImageKind = body
         .kind
@@ -217,9 +211,7 @@ pub(crate) async fn delete_song_image(
     auth: AuthUser,
     Path((id, asset_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
 
     let removed = queries::songs::unlink_image(&state.pool, id, asset_id).await?;
     if !removed {

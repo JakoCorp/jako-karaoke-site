@@ -37,9 +37,7 @@ pub(crate) async fn list_user_soundbite_plays(
     Path(id): Path<Uuid>,
     Query(params): Query<UserPlayListParams>,
 ) -> Result<Json<PagedResponse<UserSoundbitePlayEntry>>, ApiError> {
-    if !auth.capabilities.contains(capabilities::PLAYS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PLAYS_MANAGE_ANY)?;
     queries::users::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -79,9 +77,7 @@ pub(crate) async fn delete_user_soundbite_plays(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::PLAYS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PLAYS_MANAGE_ANY)?;
     queries::users::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -110,9 +106,7 @@ pub(crate) async fn delete_user_plays_on_soundbite(
     auth: AuthUser,
     Path((id, soundbite_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::PLAYS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PLAYS_MANAGE_ANY)?;
     queries::users::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

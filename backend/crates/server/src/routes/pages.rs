@@ -159,9 +159,7 @@ pub(crate) async fn create_page(
     auth: AuthUser,
     Json(req): Json<CreatePageRequest>,
 ) -> Result<(StatusCode, Json<PageResponse>), ApiError> {
-    if !can_manage(&auth) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PAGES_MANAGE_ANY)?;
     let title = normalize_title(&req.title);
     validate_title(&title)?;
     validate_slug(&req.slug)?;
@@ -206,9 +204,7 @@ pub(crate) async fn update_page(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdatePageRequest>,
 ) -> Result<Json<PageResponse>, ApiError> {
-    if !can_manage(&auth) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PAGES_MANAGE_ANY)?;
     let title = normalize_title(&req.title);
     validate_title(&title)?;
     validate_slug(&req.slug)?;
@@ -257,9 +253,7 @@ pub(crate) async fn reorder_pages(
     auth: AuthUser,
     Json(req): Json<ReorderPagesRequest>,
 ) -> Result<StatusCode, ApiError> {
-    if !can_manage(&auth) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PAGES_MANAGE_ANY)?;
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
     if !queries::pages::set_order(&mut tx, req.category.as_str(), &req.page_ids).await? {
         return Err(ApiError::BadRequest(
@@ -288,9 +282,7 @@ pub(crate) async fn delete_page(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !can_manage(&auth) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PAGES_MANAGE_ANY)?;
     let images = queries::pages::get_images(&state.pool, id).await?;
     if !queries::pages::delete(&state.pool, id).await? {
         return Err(ApiError::NotFound);

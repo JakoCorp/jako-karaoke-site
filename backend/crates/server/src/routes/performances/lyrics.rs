@@ -81,12 +81,7 @@ pub(crate) async fn put_performance_lyrics(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateLyricsRequest>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     let perf = queries::performances::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -131,12 +126,7 @@ pub(crate) async fn delete_performance_lyrics(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     let perf = queries::performances::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

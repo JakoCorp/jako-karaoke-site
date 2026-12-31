@@ -71,9 +71,7 @@ pub(crate) async fn put_song_lyrics(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateLyricsRequest>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     let song = queries::songs::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -118,9 +116,7 @@ pub(crate) async fn delete_song_lyrics(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     let song = queries::songs::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

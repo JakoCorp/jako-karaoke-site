@@ -386,12 +386,7 @@ pub(crate) async fn create_performance(
     auth: AuthUser,
     Json(req): Json<CreatePerformanceRequest>,
 ) -> Result<(StatusCode, Json<PerformanceResponse>), ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     validate_stream_position(
         req.stream_number,
         req.performance_number,
@@ -455,12 +450,7 @@ pub(crate) async fn update_performance(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdatePerformanceRequest>,
 ) -> Result<Json<PerformanceResponse>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     validate_stream_position(
         req.stream_number,
         req.performance_number,
@@ -512,12 +502,7 @@ pub(crate) async fn delete_performance(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     let found = queries::performances::delete(&state.pool, id).await?;
     if found {
         Ok(StatusCode::NO_CONTENT)
