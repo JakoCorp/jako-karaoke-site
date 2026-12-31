@@ -210,12 +210,7 @@ pub(crate) async fn create_soundbite(
     auth: AuthUser,
     Json(req): Json<CreateSoundbiteRequest>,
 ) -> Result<(StatusCode, Json<SoundbiteResponse>), ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::SOUNDBITES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SOUNDBITES_MANAGE_ANY)?;
     let title = normalize_title(&req.title);
     validate_title(&title)?;
     validate_stream_position(req.stream_number, req.soundbite_number, "soundbite_number")?;
@@ -265,12 +260,7 @@ pub(crate) async fn update_soundbite(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateSoundbiteRequest>,
 ) -> Result<Json<SoundbiteResponse>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::SOUNDBITES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SOUNDBITES_MANAGE_ANY)?;
     let title = normalize_title(&req.title);
     validate_title(&title)?;
     validate_stream_position(req.stream_number, req.soundbite_number, "soundbite_number")?;
@@ -314,12 +304,7 @@ pub(crate) async fn delete_soundbite(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::SOUNDBITES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SOUNDBITES_MANAGE_ANY)?;
     let soundbite = queries::soundbites::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

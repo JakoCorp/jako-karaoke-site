@@ -26,6 +26,17 @@ pub struct AuthUser {
     pub capabilities: HashSet<String>,
 }
 
+impl AuthUser {
+    /// Returns [`ApiError::Forbidden`] if the user lacks the capability.
+    pub fn require(&self, capability: &str) -> Result<(), ApiError> {
+        if self.capabilities.contains(capability) {
+            Ok(())
+        } else {
+            Err(ApiError::Forbidden)
+        }
+    }
+}
+
 impl OptionalFromRequestParts<AppState> for AuthUser {
     type Rejection = ApiError;
 

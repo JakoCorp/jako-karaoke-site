@@ -57,9 +57,7 @@ pub(crate) async fn list_soundbite_plays(
     Path(id): Path<Uuid>,
     Query(params): Query<SoundbitePlayerListParams>,
 ) -> Result<Json<PagedResponse<SoundbitePlayer>>, ApiError> {
-    if !auth.capabilities.contains(capabilities::PLAYS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PLAYS_MANAGE_ANY)?;
     queries::soundbites::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

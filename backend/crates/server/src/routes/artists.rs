@@ -217,9 +217,7 @@ pub(crate) async fn create_artist(
     auth: AuthUser,
     Json(req): Json<CreateArtistRequest>,
 ) -> Result<(StatusCode, Json<ArtistResponse>), ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
     let artist = queries::artists::create(
         &mut conn,
@@ -256,9 +254,7 @@ pub(crate) async fn update_artist(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateArtistRequest>,
 ) -> Result<Json<ArtistResponse>, ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
     let artist = queries::artists::update(
         &mut conn,
@@ -292,9 +288,7 @@ pub(crate) async fn delete_artist(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     let found = queries::artists::delete(&state.pool, id).await?;
     if found {
         Ok(StatusCode::NO_CONTENT)
@@ -324,9 +318,7 @@ pub(crate) async fn create_artist_link(
     Path(id): Path<Uuid>,
     Json(body): Json<ArtistLinkInput>,
 ) -> Result<(StatusCode, Json<ArtistLinkInfo>), ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     queries::artists::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -370,9 +362,7 @@ pub(crate) async fn update_artist_link(
     Path((id, link_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateArtistLinkRequest>,
 ) -> Result<Json<ArtistLinkInfo>, ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     queries::artists::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -413,9 +403,7 @@ pub(crate) async fn delete_artist_link(
     auth: AuthUser,
     Path((_id, link_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     let found = queries::artists::delete_link(&state.pool, link_id).await?;
     if found {
         Ok(StatusCode::NO_CONTENT)

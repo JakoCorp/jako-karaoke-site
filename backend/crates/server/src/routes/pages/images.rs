@@ -13,14 +13,14 @@ use db::queries;
 use crate::{
     assets::{self, Attribution},
     auth::middleware::AuthUser,
-    convert,
+    capabilities, convert,
     error::ApiError,
     media::MediaKind,
     multipart,
     state::AppState,
 };
 
-use super::{IMAGE_SUBFOLDER, can_manage};
+use super::IMAGE_SUBFOLDER;
 
 /// Placeholder schema for the image multipart upload body.
 #[derive(utoipa::ToSchema)]
@@ -52,9 +52,7 @@ pub(crate) async fn upload_page_image(
     Path(id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<AssetInfo>), ApiError> {
-    if !can_manage(&auth) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PAGES_MANAGE_ANY)?;
     queries::pages::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

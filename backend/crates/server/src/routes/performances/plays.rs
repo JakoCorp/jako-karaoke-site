@@ -58,9 +58,7 @@ pub(crate) async fn list_performance_plays(
     Path(id): Path<Uuid>,
     Query(params): Query<PerformancePlayerListParams>,
 ) -> Result<Json<PagedResponse<PerformancePlayer>>, ApiError> {
-    if !auth.capabilities.contains(capabilities::PLAYS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PLAYS_MANAGE_ANY)?;
     queries::performances::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

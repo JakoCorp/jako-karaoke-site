@@ -215,10 +215,8 @@ pub(crate) async fn create_playlist(
     auth: AuthUser,
     Json(req): Json<CreatePlaylistRequest>,
 ) -> Result<(StatusCode, Json<PlaylistResponse>), ApiError> {
-    if let Some(cap) = capabilities::required_playlist_create_capability(&req.kind)
-        && !auth.capabilities.contains(cap)
-    {
-        return Err(ApiError::Forbidden);
+    if let Some(capability) = capabilities::required_playlist_create_capability(&req.kind) {
+        auth.require(capability)?;
     }
     let title = normalize_title(&req.title);
     validate_title(&title)?;

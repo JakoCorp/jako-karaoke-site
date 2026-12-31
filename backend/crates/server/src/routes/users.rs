@@ -223,12 +223,7 @@ pub(crate) async fn search_users(
     auth: AuthUser,
     Query(params): Query<UserSearchParams>,
 ) -> Result<Json<PagedResponse<AdminUserSummary>>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     let (limit, offset) = pagination::limit_offset(params.page, params.per_page);
     let q = search_text(params.q.as_deref());
     let (users, total) = tokio::try_join!(
@@ -267,12 +262,7 @@ pub(crate) async fn update_user(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateUserRequest>,
 ) -> Result<Json<AdminUserSummary>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     validate_username(&req.username)?;
 
     let user = queries::users::get_by_id(&state.pool, id)
@@ -318,12 +308,7 @@ pub(crate) async fn suspend_user(
     Path(id): Path<Uuid>,
     Json(body): Json<SuspendUserRequest>,
 ) -> Result<Json<AdminUserSummary>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     if auth.user_id == id {
         return Err(ApiError::BadRequest("cannot suspend yourself".into()));
     }
@@ -363,12 +348,7 @@ pub(crate) async fn unsuspend_user(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<AdminUserSummary>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
     let user = queries::users::unsuspend(&mut tx, id).await?;
     queries::user_suspensions::lift(&mut tx, id, auth.user_id).await?;
@@ -395,12 +375,7 @@ pub(crate) async fn list_user_suspensions(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<SuspensionResponse>>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     queries::users::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -515,12 +490,7 @@ pub(crate) async fn list_user_capabilities(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Vec<String>>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     queries::users::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -549,12 +519,7 @@ pub(crate) async fn grant_capability(
     Path(id): Path<Uuid>,
     Json(req): Json<GrantCapabilityRequest>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     if !capabilities::ALL_CAPABILITIES.contains(&req.capability.as_str()) {
         return Err(ApiError::BadRequest(format!(
             "unknown capability: {}",
@@ -594,12 +559,7 @@ pub(crate) async fn revoke_capability(
     auth: AuthUser,
     Path((id, capability)): Path<(Uuid, String)>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     queries::users::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

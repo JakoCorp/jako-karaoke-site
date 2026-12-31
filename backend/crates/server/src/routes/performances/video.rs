@@ -69,12 +69,7 @@ pub(crate) async fn upload_video(
     Path(id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<VideoInfo>), ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     queries::performances::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -129,12 +124,7 @@ pub(crate) async fn add_video_link(
     Path(id): Path<Uuid>,
     Json(body): Json<AddVideoLinkRequest>,
 ) -> Result<(StatusCode, Json<VideoInfo>), ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
     queries::performances::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -190,12 +180,7 @@ pub(crate) async fn update_video_kind(
     Path((id, asset_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateVideoKindRequest>,
 ) -> Result<Json<VideoInfo>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
 
     let kind = parse_video_kind(&body.kind)?;
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
@@ -234,12 +219,7 @@ pub(crate) async fn delete_video(
     auth: AuthUser,
     Path((id, asset_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::PERFORMANCES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::PERFORMANCES_MANAGE_ANY)?;
 
     let removed = queries::performance_videos::unlink(&state.pool, id, asset_id).await?;
     if !removed {

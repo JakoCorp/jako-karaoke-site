@@ -26,12 +26,7 @@ pub fn router() -> Router<AppState> {
     security(("session" = []))
 )]
 pub(crate) async fn list_capabilities(auth: AuthUser) -> Result<Json<Vec<String>>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::CAPABILITIES_MANAGE)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::CAPABILITIES_MANAGE)?;
     Ok(Json(
         capabilities::ALL_CAPABILITIES
             .iter()

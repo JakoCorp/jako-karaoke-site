@@ -81,9 +81,7 @@ pub(crate) async fn create_tag(
     auth: AuthUser,
     Json(req): Json<CreateTagRequest>,
 ) -> Result<Json<TagResponse>, ApiError> {
-    if !auth.capabilities.contains(capabilities::TAGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::TAGS_MANAGE_ANY)?;
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
     let tag = queries::tags::get_or_create(&mut conn, &NewTag { name: req.name }).await?;
     Ok(Json(convert::tag_response(tag)))
@@ -107,9 +105,7 @@ pub(crate) async fn delete_tag(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::TAGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::TAGS_MANAGE_ANY)?;
     let found = queries::tags::delete(&state.pool, id).await?;
     if found {
         Ok(StatusCode::NO_CONTENT)

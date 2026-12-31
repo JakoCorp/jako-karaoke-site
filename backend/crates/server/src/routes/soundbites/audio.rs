@@ -51,12 +51,7 @@ pub(crate) async fn upload_soundbite_audio(
     Path(id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<Json<SoundbiteResponse>, ApiError> {
-    if !auth
-        .capabilities
-        .contains(capabilities::SOUNDBITES_MANAGE_ANY)
-    {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SOUNDBITES_MANAGE_ANY)?;
     let soundbite = queries::soundbites::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;

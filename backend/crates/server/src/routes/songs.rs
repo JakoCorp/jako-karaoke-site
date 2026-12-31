@@ -258,9 +258,7 @@ pub(crate) async fn create_song(
     auth: AuthUser,
     Json(req): Json<CreateSongRequest>,
 ) -> Result<(StatusCode, Json<SongResponse>), ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
 
     let lyrics_id = match req.lyrics {
@@ -311,9 +309,7 @@ pub(crate) async fn update_song(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateSongRequest>,
 ) -> Result<Json<SongResponse>, ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
 
     let song = queries::songs::update(&mut tx, id, &UpdateSong { title: req.title })
@@ -347,9 +343,7 @@ pub(crate) async fn delete_song(
     auth: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::SONGS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::SONGS_MANAGE_ANY)?;
     let found = queries::songs::delete(&state.pool, id).await?;
     if found {
         Ok(StatusCode::NO_CONTENT)

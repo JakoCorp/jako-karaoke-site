@@ -53,9 +53,7 @@ pub(crate) async fn upload_artist_image(
     Path(id): Path<Uuid>,
     mut multipart: Multipart,
 ) -> Result<(StatusCode, Json<ArtistImageInfo>), ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     queries::artists::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -111,9 +109,7 @@ pub(crate) async fn link_artist_image(
     Path(id): Path<Uuid>,
     Json(body): Json<AddArtistImageLinkRequest>,
 ) -> Result<(StatusCode, Json<ArtistImageInfo>), ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
     queries::artists::get_by_id(&state.pool, id)
         .await?
         .ok_or(ApiError::NotFound)?;
@@ -171,9 +167,7 @@ pub(crate) async fn update_artist_image_kind(
     Path((id, asset_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateArtistImageRequest>,
 ) -> Result<Json<ArtistImageInfo>, ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
 
     let kind = match body.kind.trim() {
         "avatar" => "avatar",
@@ -215,9 +209,7 @@ pub(crate) async fn delete_artist_image(
     auth: AuthUser,
     Path((id, asset_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, ApiError> {
-    if !auth.capabilities.contains(capabilities::ARTISTS_MANAGE_ANY) {
-        return Err(ApiError::Forbidden);
-    }
+    auth.require(capabilities::ARTISTS_MANAGE_ANY)?;
 
     let removed = queries::artists::unlink_image(&state.pool, id, asset_id).await?;
     if !removed {
