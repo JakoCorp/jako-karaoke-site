@@ -5,23 +5,17 @@ use axum::{
     extract::{Multipart, Path, State},
     http::StatusCode,
 };
-use sha2::{Digest, Sha256};
-use tracing::error;
 use uuid::Uuid;
 
 use api_types::{
     artists::{AddArtistImageLinkRequest, ArtistImageInfo, UpdateArtistImageRequest},
     common::ErrorResponse,
 };
-use db::{
-    error::DbError,
-    models::{NewExternalAsset, NewInternalAsset},
-    queries,
-};
+use db::{error::DbError, models::NewExternalAsset, queries};
 
 use crate::{
-    assets, auth::middleware::AuthUser, capabilities, convert, error::ApiError, media,
-    state::AppState,
+    assets, auth::middleware::AuthUser, capabilities, convert, error::ApiError, media::MediaKind,
+    multipart, state::AppState,
 };
 
 /// Placeholder schema for image multipart upload bodies.
@@ -35,91 +29,6 @@ pub(crate) struct ImageUpload {
     pub title: Option<String>,
     pub credits: Option<String>,
     pub source_url: Option<String>,
-}
-
-struct ImageFields {
-    data: Vec<u8>,
-    content_type: String,
-    filename: Option<String>,
-    kind: String,
-    title: Option<String>,
-    credits: Option<String>,
-    source_url: Option<String>,
-}
-
-async fn read_image_fields(multipart: &mut Multipart) -> Result<ImageFields, ApiError> {
-    let mut data: Option<Vec<u8>> = None;
-    let mut content_type = String::new();
-    let mut filename: Option<String> = None;
-    let mut kind: Option<String> = None;
-    let mut title: Option<String> = None;
-    let mut credits: Option<String> = None;
-    let mut source_url: Option<String> = None;
-
-    while let Some(field) = multipart.next_field().await.map_err(|e| {
-        error!("multipart field error: {e:?}");
-        ApiError::BadRequest(e.to_string())
-    })? {
-        match field.name() {
-            Some("file") => {
-                content_type = field
-                    .content_type()
-                    .unwrap_or("application/octet-stream")
-                    .to_string();
-                filename = field.file_name().map(str::to_string);
-                let bytes = field.bytes().await.map_err(|e| {
-                    error!("multipart read error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                data = Some(bytes.to_vec());
-            }
-            Some("kind") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                kind = Some(text);
-            }
-            Some("title") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    title = Some(text);
-                }
-            }
-            Some("credits") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    credits = Some(text);
-                }
-            }
-            Some("source_url") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    source_url = Some(text);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    Ok(ImageFields {
-        data: data.ok_or_else(|| ApiError::BadRequest("missing 'file' field".into()))?,
-        content_type,
-        filename,
-        kind: kind.ok_or_else(|| ApiError::BadRequest("missing 'kind' field".into()))?,
-        title,
-        credits,
-        source_url,
-    })
 }
 
 #[utoipa::path(
@@ -150,42 +59,23 @@ pub(crate) async fn upload_artist_image(
         .await?
         .ok_or(ApiError::NotFound)?;
 
-    let fields = read_image_fields(&mut multipart).await?;
+    let upload = multipart::read_attributed_file(&mut multipart).await?;
 
-    let kind = match fields.kind.trim() {
+    let kind = match upload.kind.trim() {
         "avatar" => "avatar",
         other => {
             return Err(ApiError::BadRequest(format!("invalid kind '{other}'")));
         }
     };
 
-    let ext = media::resolve_ext(
-        media::MediaKind::Image,
-        &fields.content_type,
-        fields.filename.as_deref(),
-    )?;
-    let title = fields.title.or_else(|| fields.filename.clone());
-    let hash = hex::encode(Sha256::digest(&fields.data));
-
-    let asset = if let Some(existing) = queries::assets::get_by_hash(&state.pool, &hash).await? {
-        existing
-    } else {
-        let saved = state.store.save("images", ext, &fields.data).await?;
-        let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
-        queries::assets::create_internal(
-            &mut conn,
-            &NewInternalAsset {
-                title,
-                credits: fields.credits,
-                source_url: fields.source_url,
-                hash,
-                storage_url: saved.storage_url,
-                internal_path: Some(saved.internal_path),
-                length: None,
-            },
-        )
-        .await?
-    };
+    let asset = assets::save_upload(
+        &state,
+        MediaKind::Image,
+        "images",
+        upload.file,
+        upload.attribution,
+    )
+    .await?;
 
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
     queries::artists::link_image(&mut conn, id, asset.id, kind).await?;

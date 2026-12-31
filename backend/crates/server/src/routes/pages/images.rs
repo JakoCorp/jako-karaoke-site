@@ -2,23 +2,21 @@
 
 use axum::{
     Json,
-    body::Bytes,
-    extract::{Multipart, Path, State, multipart::MultipartError},
+    extract::{Multipart, Path, State},
     http::StatusCode,
 };
-use sha2::{Digest, Sha256};
-use tracing::error;
 use uuid::Uuid;
 
 use api_types::{assets::AssetInfo, common::ErrorResponse};
 use db::queries;
 
 use crate::{
-    assets::{self, NewFile},
+    assets::{self, Attribution},
     auth::middleware::AuthUser,
     convert,
     error::ApiError,
-    media::{self, MediaKind},
+    media::MediaKind,
+    multipart,
     state::AppState,
 };
 
@@ -30,35 +28,6 @@ use super::{IMAGE_SUBFOLDER, can_manage};
 pub(crate) struct PageImageUpload {
     #[schema(value_type = String, format = Binary)]
     pub file: Vec<u8>,
-}
-
-struct UploadedImage {
-    data: Bytes,
-    content_type: String,
-    filename: Option<String>,
-}
-
-fn multipart_error(e: MultipartError) -> ApiError {
-    error!("multipart error: {e:?}");
-    ApiError::BadRequest(e.to_string())
-}
-
-/// Reads the `file` field of a multipart body and ignores every other field.
-async fn read_image(multipart: &mut Multipart) -> Result<UploadedImage, ApiError> {
-    while let Some(field) = multipart.next_field().await.map_err(multipart_error)? {
-        if field.name() != Some("file") {
-            continue;
-        }
-        return Ok(UploadedImage {
-            content_type: field
-                .content_type()
-                .unwrap_or("application/octet-stream")
-                .to_string(),
-            filename: field.file_name().map(str::to_string),
-            data: field.bytes().await.map_err(multipart_error)?,
-        });
-    }
-    Err(ApiError::BadRequest("missing 'file' field".into()))
 }
 
 #[utoipa::path(
@@ -89,33 +58,15 @@ pub(crate) async fn upload_page_image(
         .await?
         .ok_or(ApiError::NotFound)?;
 
-    let upload = read_image(&mut multipart).await?;
-    let extension = media::resolve_ext(
+    let file = multipart::read_file(&mut multipart).await?;
+    let asset = assets::save_upload(
+        &state,
         MediaKind::Image,
-        &upload.content_type,
-        upload.filename.as_deref(),
-    )?;
-    let hash = hex::encode(Sha256::digest(&upload.data));
-
-    let asset = match queries::assets::get_by_hash(&state.pool, &hash).await? {
-        Some(existing) => existing,
-        None => {
-            assets::store_file(
-                &state,
-                NewFile {
-                    subfolder: IMAGE_SUBFOLDER,
-                    extension,
-                    data: &upload.data,
-                    hash,
-                    title: upload.filename,
-                    credits: None,
-                    source_url: None,
-                    length: None,
-                },
-            )
-            .await?
-        }
-    };
+        IMAGE_SUBFOLDER,
+        file,
+        Attribution::default(),
+    )
+    .await?;
     queries::pages::link_image(&state.pool, id, asset.id).await?;
 
     Ok((StatusCode::CREATED, Json(convert::asset_info(asset))))

@@ -5,7 +5,6 @@ use axum::{
     extract::{Multipart, State},
 };
 use chrono::{DateTime, Duration, Utc};
-use tracing::error;
 
 use api_types::{
     auth::{MeResponse, UpdateMeRequest},
@@ -14,7 +13,7 @@ use api_types::{
 use db::{error::DbError, models::User, queries};
 
 use super::{avatar, middleware::AuthUser, validate_username};
-use crate::{error::ApiError, media, state::AppState};
+use crate::{error::ApiError, multipart, state::AppState};
 
 /// Minimum time between username changes.
 const USERNAME_COOLDOWN_DAYS: i64 = 30;
@@ -114,29 +113,8 @@ pub(crate) async fn upload_avatar(
     auth: AuthUser,
     mut multipart: Multipart,
 ) -> Result<Json<MeResponse>, ApiError> {
-    let mut upload: Option<(Vec<u8>, String, Option<String>)> = None;
-    while let Some(field) = multipart.next_field().await.map_err(|e| {
-        error!("multipart field error: {e:?}");
-        ApiError::BadRequest(e.to_string())
-    })? {
-        if field.name() == Some("file") {
-            let content_type = field
-                .content_type()
-                .unwrap_or("application/octet-stream")
-                .to_string();
-            let filename = field.file_name().map(str::to_string);
-            let bytes = field.bytes().await.map_err(|e| {
-                error!("multipart read error: {e:?}");
-                ApiError::BadRequest(e.to_string())
-            })?;
-            upload = Some((bytes.to_vec(), content_type, filename));
-        }
-    }
-    let (data, content_type, filename) =
-        upload.ok_or_else(|| ApiError::BadRequest("missing 'file' field".into()))?;
-
-    let ext = media::resolve_ext(media::MediaKind::Image, &content_type, filename.as_deref())?;
-    avatar::set_user_avatar(&state, auth.user_id, &data, ext, None).await?;
+    let file = multipart::read_file(&mut multipart).await?;
+    avatar::set_user_avatar(&state, auth.user_id, file, None).await?;
 
     let user = queries::users::get_by_id(&state.pool, auth.user_id)
         .await?

@@ -4,13 +4,11 @@ pub(crate) mod params;
 
 use axum::{
     Json, Router,
-    body::Bytes,
-    extract::{DefaultBodyLimit, Multipart, Path, State, multipart::MultipartError},
+    extract::{DefaultBodyLimit, Multipart, Path, State},
     http::StatusCode,
     routing::{get, post},
 };
 use axum_extra::extract::Query;
-use tracing::error;
 use uuid::Uuid;
 
 use api_types::{
@@ -34,12 +32,13 @@ use db::{
 
 use crate::{
     artworks::{self, ArtworkLink, ArtworkUpload},
+    assets::UploadedFile,
     auth::middleware::AuthUser,
     capabilities, convert,
     convert::ArtworkAssets,
     error::ApiError,
     filters::{parse_filters, target_for},
-    pagination,
+    multipart, pagination,
     routes::{
         common::{SortDir, search_text, validate_title},
         filters::ARTWORK_CATALOG_FIELDS,
@@ -147,11 +146,6 @@ fn validate_source_url(url: &str) -> Result<(), ApiError> {
         ));
     }
     Ok(())
-}
-
-fn multipart_error(e: MultipartError) -> ApiError {
-    error!("multipart error: {e:?}");
-    ApiError::BadRequest(e.to_string())
 }
 
 fn tag_pairs(assignments: &[ArtworkTagAssignment]) -> Vec<(Uuid, &str)> {
@@ -286,32 +280,21 @@ async fn hydrate(pool: &PgPool, artwork: Artwork) -> Result<ArtworkResponse, Api
 
 /// Reads the multipart body of an upload and validates its text fields.
 async fn read_upload(multipart: &mut Multipart) -> Result<ArtworkUpload, ApiError> {
-    let mut data: Option<Bytes> = None;
-    let mut content_type = String::new();
-    let mut filename: Option<String> = None;
+    let mut file: Option<UploadedFile> = None;
     let mut title: Option<String> = None;
     let mut source_url: Option<String> = None;
 
-    while let Some(field) = multipart.next_field().await.map_err(multipart_error)? {
+    while let Some(field) = multipart::next_field(multipart).await? {
         match field.name() {
-            Some("file") => {
-                content_type = field
-                    .content_type()
-                    .unwrap_or("application/octet-stream")
-                    .to_string();
-                filename = field.file_name().map(str::to_string);
-                data = Some(field.bytes().await.map_err(multipart_error)?);
-            }
-            Some("title") => title = Some(field.text().await.map_err(multipart_error)?),
-            Some("source_url") => source_url = Some(field.text().await.map_err(multipart_error)?),
+            Some("file") => file = Some(multipart::file_field(field).await?),
+            Some("title") => title = Some(multipart::text_field(field).await?),
+            Some("source_url") => source_url = Some(multipart::text_field(field).await?),
             _ => {}
         }
     }
 
     Ok(ArtworkUpload {
-        data: data.ok_or_else(|| ApiError::BadRequest("missing 'file' field".into()))?,
-        content_type,
-        filename,
+        file: file.ok_or_else(|| multipart::missing_field("file"))?,
         title: optional_text(title.as_deref(), validate_title)?,
         source_url: optional_text(source_url.as_deref(), validate_source_url)?,
     })
