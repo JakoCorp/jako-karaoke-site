@@ -23,7 +23,8 @@ pub(crate) const MAX_AVATAR_BYTES: usize = 5 * 1024 * 1024;
 /// # Errors
 ///
 /// Returns [`ApiError::BadRequest`] if the URL is not an allowed provider CDN URL, the
-/// download fails, the file is too large, or it is not a supported image type.
+/// download fails or it is not a supported image type, and [`ApiError::FileTooLarge`] if it
+/// exceeds [`MAX_AVATAR_BYTES`].
 pub(crate) async fn import_provider_avatar(
     state: &AppState,
     user_id: Uuid,
@@ -72,8 +73,9 @@ pub(crate) async fn import_provider_avatar(
 ///
 /// # Errors
 ///
-/// Returns [`ApiError::BadRequest`] if `file` exceeds [`MAX_AVATAR_BYTES`] or is not a
-/// supported image type, and an internal error on storage or database failures.
+/// Returns [`ApiError::FileTooLarge`] if `file` exceeds [`MAX_AVATAR_BYTES`],
+/// [`ApiError::BadRequest`] if it is not a supported image type, and an internal error on
+/// storage or database failures.
 pub(crate) async fn set_user_avatar(
     state: &AppState,
     user_id: Uuid,
@@ -81,7 +83,7 @@ pub(crate) async fn set_user_avatar(
     source_url: Option<String>,
 ) -> Result<(), ApiError> {
     if file.data.len() > MAX_AVATAR_BYTES {
-        return Err(ApiError::BadRequest("avatar file too large".into()));
+        return Err(ApiError::FileTooLarge);
     }
     let attribution = Attribution {
         title: Some("User avatar".to_string()),

@@ -1,8 +1,11 @@
 //! Readers for the multipart bodies of file uploads.
 
-use axum::extract::{
-    Multipart,
-    multipart::{Field, MultipartError},
+use axum::{
+    extract::{
+        Multipart,
+        multipart::{Field, MultipartError},
+    },
+    http::StatusCode,
 };
 use tracing::error;
 
@@ -20,6 +23,9 @@ pub(crate) struct AttributedFile {
 }
 
 fn multipart_error(e: MultipartError) -> ApiError {
+    if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+        return ApiError::FileTooLarge;
+    }
     error!("multipart error: {e:?}");
     ApiError::BadRequest(e.to_string())
 }
@@ -60,7 +66,8 @@ async fn non_empty_text_field(field: Field<'_>) -> Result<Option<String>, ApiErr
 ///
 /// # Errors
 ///
-/// Returns [`ApiError::BadRequest`] if the body cannot be read or has no `file` field.
+/// Returns [`ApiError::FileTooLarge`] if the body exceeds the limit of the route, and
+/// [`ApiError::BadRequest`] if it cannot be read or has no `file` field.
 pub(crate) async fn read_file(multipart: &mut Multipart) -> Result<UploadedFile, ApiError> {
     while let Some(field) = next_field(multipart).await? {
         if field.name() == Some("file") {
@@ -74,8 +81,8 @@ pub(crate) async fn read_file(multipart: &mut Multipart) -> Result<UploadedFile,
 ///
 /// # Errors
 ///
-/// Returns [`ApiError::BadRequest`] if the body cannot be read or has no `file` or `kind`
-/// field.
+/// Returns [`ApiError::FileTooLarge`] if the body exceeds the limit of the route, and
+/// [`ApiError::BadRequest`] if it cannot be read or has no `file` or `kind` field.
 pub(crate) async fn read_attributed_file(
     multipart: &mut Multipart,
 ) -> Result<AttributedFile, ApiError> {

@@ -108,11 +108,8 @@ async fn stream_position_rules(pool: PgPool) {
     let streamed = create_performance(&pool, date(1), Some(1), Some(2))
         .await
         .unwrap();
-    assert!(
-        create_performance(&pool, date(1), Some(1), Some(2))
-            .await
-            .is_err()
-    );
+    let duplicate = create_performance(&pool, date(1), Some(1), Some(2)).await;
+    assert!(matches!(duplicate, Err(DbError::Conflict)));
     assert!(
         create_performance(&pool, date(1), Some(1), None)
             .await
@@ -127,25 +124,30 @@ async fn stream_position_rules(pool: PgPool) {
     create_performance(&pool, date(1), None, None)
         .await
         .unwrap();
-    create_performance(&pool, date(1), None, None)
+    let unstreamed = create_performance(&pool, date(1), None, None)
         .await
         .unwrap();
 
+    let without_position = UpdatePerformance {
+        title: None,
+        stream_time: None,
+        performance_date: date(1),
+        stream_number: None,
+        performance_number: None,
+    };
+    let taken_position = UpdatePerformance {
+        stream_number: Some(1),
+        performance_number: Some(2),
+        ..without_position.clone()
+    };
     let mut conn = pool.acquire().await.unwrap();
-    let cleared = performances::update(
-        &mut conn,
-        streamed.id,
-        &UpdatePerformance {
-            title: None,
-            stream_time: None,
-            performance_date: date(1),
-            stream_number: None,
-            performance_number: None,
-        },
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let taken = performances::update(&mut conn, unstreamed.id, &taken_position).await;
+    assert!(matches!(taken, Err(DbError::Conflict)));
+
+    let cleared = performances::update(&mut conn, streamed.id, &without_position)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(cleared.stream_number, None);
     assert_eq!(cleared.performance_number, None);
 }

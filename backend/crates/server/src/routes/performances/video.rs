@@ -57,6 +57,8 @@ fn parse_video_kind(kind: &str) -> Result<&'static str, ApiError> {
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Performance not found", body = ErrorResponse),
+        (status = 409, description = "The performance already has this video file", body = ErrorResponse),
+        (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "performances",
     security(("session" = []))
@@ -97,7 +99,11 @@ pub(crate) async fn upload_video(
             kind: kind.to_string(),
         },
     )
-    .await?;
+    .await
+    .map_err(|e| match e {
+        DbError::Conflict => ApiError::Conflict("performance already has this video file".into()),
+        other => ApiError::from(other),
+    })?;
 
     Ok((StatusCode::CREATED, Json(convert::video_info(row))))
 }

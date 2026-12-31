@@ -292,6 +292,16 @@ async fn hydrate(
     })
 }
 
+/// Maps a taken stream position to its own message.
+fn map_write_error(error: DbError) -> ApiError {
+    match error {
+        DbError::Conflict => ApiError::Conflict(
+            "a performance already has this date, stream number and performance number".into(),
+        ),
+        other => other.into(),
+    }
+}
+
 fn tag_pairs(assignments: &[PerformanceTagAssignment]) -> Vec<(Uuid, &str)> {
     assignments
         .iter()
@@ -366,6 +376,7 @@ pub(crate) async fn get_performance(
         (status = 400, description = "Invalid stream position", body = ErrorResponse),
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
+        (status = 409, description = "A performance already has this date, stream number and performance number", body = ErrorResponse),
     ),
     tag = "performances",
     security(("session" = []))
@@ -409,7 +420,8 @@ pub(crate) async fn create_performance(
             performance_number: req.performance_number,
         },
     )
-    .await?;
+    .await
+    .map_err(map_write_error)?;
 
     let tag_pairs = tag_pairs(&req.tags);
     queries::performances::set_songs(&mut tx, perf.id, &req.song_ids).await?;
@@ -432,6 +444,7 @@ pub(crate) async fn create_performance(
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Not found", body = ErrorResponse),
+        (status = 409, description = "A performance already has this date, stream number and performance number", body = ErrorResponse),
     ),
     tag = "performances",
     security(("session" = []))
@@ -467,7 +480,8 @@ pub(crate) async fn update_performance(
             performance_number: req.performance_number,
         },
     )
-    .await?
+    .await
+    .map_err(map_write_error)?
     .ok_or(ApiError::NotFound)?;
 
     let tag_pairs = tag_pairs(&req.tags);

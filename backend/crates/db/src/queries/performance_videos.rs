@@ -3,7 +3,7 @@
 use sqlx::{Executor, PgConnection, Postgres};
 use uuid::Uuid;
 
-use crate::error::DbError;
+use crate::error::{DbError, map_write_error};
 use crate::models::performance_video::{NewPerformanceVideo, PerformanceVideoRow};
 
 type Result<T> = std::result::Result<T, DbError>;
@@ -27,6 +27,8 @@ pub async fn list_for_performance(
 }
 
 /// Inserts a join row linking an asset to a performance as video and returns the joined row.
+///
+/// Returns [`DbError::Conflict`] if the performance already has this asset as video.
 pub async fn link(
     conn: &mut PgConnection,
     performance_id: Uuid,
@@ -47,7 +49,7 @@ pub async fn link(
     .bind(&new.kind)
     .fetch_one(conn)
     .await
-    .map_err(DbError::from)
+    .map_err(map_write_error)
 }
 
 /// Updates the kind of a video join row. Returns `true` if a row was updated.

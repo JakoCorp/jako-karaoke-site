@@ -1,4 +1,5 @@
 use chrono::NaiveDate;
+use db::error::DbError;
 use db::models::asset::NewInternalAsset;
 use db::models::performance::NewPerformance;
 use db::models::performance_audio::NewPerformanceAudio;
@@ -64,6 +65,8 @@ async fn primary_audio_is_replaced_within_a_transaction(pool: PgPool) {
     assert_eq!(linked.asset_id, first);
     assert_eq!(linked.kind, "primary");
     assert_eq!(linked.length, Some(120));
+    let duplicate = performance_audios::link(&mut conn, performance_id, &primary(first)).await;
+    assert!(matches!(duplicate, Err(DbError::Conflict)));
 
     let mut tx = pool.begin().await.unwrap();
     assert!(!performances::lock(&mut tx, Uuid::new_v4()).await.unwrap());

@@ -347,6 +347,7 @@ pub(crate) async fn get_artwork(
         (status = 401, description = "Unauthorized", body = ErrorResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 409, description = "The file already is an artwork", body = ErrorResponse),
+        (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "artworks",
     security(("session" = []))

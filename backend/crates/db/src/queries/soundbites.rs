@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use sqlx::{Executor, PgConnection, Postgres, QueryBuilder};
 use uuid::Uuid;
 
-use crate::error::DbError;
+use crate::error::{DbError, map_write_error};
 use crate::models::artist::Artist;
 use crate::models::soundbite::{NewSoundbite, Soundbite, UpdateSoundbite};
 use crate::queries::soundbite_plays::PLAY_COUNT_EXPR;
@@ -28,14 +28,6 @@ macro_rules! soundbite_columns {
 ///
 /// Meant for `ORDER BY` in queries on `soundbites`.
 const DURATION_EXPR: &str = "(SELECT a.length FROM assets a WHERE a.id = soundbites.asset_id)";
-
-/// Maps a unique index violation to [`DbError::Conflict`].
-fn map_write_error(error: sqlx::Error) -> DbError {
-    match error {
-        sqlx::Error::Database(ref db) if db.is_unique_violation() => DbError::Conflict,
-        other => DbError::Sqlx(other),
-    }
-}
 
 /// Fetches a soundbite by ID.
 pub async fn get_by_id(

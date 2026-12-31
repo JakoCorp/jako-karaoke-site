@@ -387,6 +387,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "File too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1050,6 +1060,16 @@
           },
           "409": {
             "description": "The file already is an artwork",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -1843,6 +1863,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "File too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1989,6 +2019,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A performance already has this date, stream number and performance number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2109,6 +2149,16 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A performance already has this date, stream number and performance number",
             "content": {
               "application/json": {
                 "schema": {
@@ -2254,6 +2304,26 @@
           },
           "404": {
             "description": "Performance not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The performance already has this audio file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -2982,6 +3052,26 @@
           },
           "404": {
             "description": "Performance not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The performance already has this video file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -4218,6 +4308,16 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "File too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -5017,6 +5117,16 @@
           },
           "404": {
             "description": "Soundbite not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large",
             "content": {
               "application/json": {
                 "schema": {
@@ -7581,7 +7691,7 @@
             }
           },
           "400": {
-            "description": "Missing, oversized or unsupported image",
+            "description": "Missing or unsupported image",
             "content": {
               "application/json": {
                 "schema": {
@@ -7592,6 +7702,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large",
             "content": {
               "application/json": {
                 "schema": {

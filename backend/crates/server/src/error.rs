@@ -20,6 +20,8 @@ pub enum ApiError {
     Forbidden,
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("file too large")]
+    FileTooLarge,
     #[error("internal server error")]
     Internal(String),
 }
@@ -49,6 +51,7 @@ impl IntoResponse for ApiError {
             ApiError::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized".to_string()),
             ApiError::Forbidden => (StatusCode::FORBIDDEN, "forbidden".to_string()),
             ApiError::Conflict(msg) => (StatusCode::CONFLICT, msg.clone()),
+            ApiError::FileTooLarge => (StatusCode::PAYLOAD_TOO_LARGE, "file too large".to_string()),
             ApiError::Internal(msg) => {
                 error!("{msg}");
                 (
