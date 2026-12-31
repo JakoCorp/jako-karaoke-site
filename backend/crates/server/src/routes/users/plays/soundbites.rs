@@ -29,7 +29,7 @@ use crate::{
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn list_user_soundbite_plays(
     State(state): State<AppState>,
@@ -70,7 +70,7 @@ pub(crate) async fn list_user_soundbite_plays(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_user_soundbite_plays(
     State(state): State<AppState>,
@@ -99,7 +99,7 @@ pub(crate) async fn delete_user_soundbite_plays(
         (status = 404, description = "User not found", body = ErrorResponse),
     ),
     tag = "users",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_user_plays_on_soundbite(
     State(state): State<AppState>,

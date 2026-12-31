@@ -49,7 +49,7 @@ pub(crate) struct SoundbitePlayerListParams {
         (status = 404, description = "Soundbite not found", body = ErrorResponse),
     ),
     tag = "soundbites",
-    security(("session" = []))
+    security(("session" = [capabilities::PLAYS_MANAGE_ANY]))
 )]
 pub(crate) async fn list_soundbite_plays(
     State(state): State<AppState>,

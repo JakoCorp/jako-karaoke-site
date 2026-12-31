@@ -1,7 +1,9 @@
 //! OpenAPI spec assembly and Swagger UI endpoint.
 
 use axum::Router;
+use serde_json::json;
 use utoipa::OpenApi;
+use utoipa::openapi::path::Operation;
 use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use utoipa_swagger_ui::SwaggerUi;
 
@@ -36,7 +38,45 @@ pub fn openapi_spec() -> utoipa::openapi::OpenApi {
             "session",
             SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::new("session"))),
         );
+    describe_capabilities(&mut spec);
     spec
+}
+
+/// Returns the capabilities listed in the `security` of an operation.
+fn required_capabilities(operation: &Operation) -> Vec<String> {
+    json!(operation.security)
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|requirement| requirement["session"].as_array())
+        .flatten()
+        .filter_map(|capability| capability.as_str())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Adds the required capabilities to the operation descriptions.
+fn describe_capabilities(spec: &mut utoipa::openapi::OpenApi) {
+    for path in spec.paths.paths.values_mut() {
+        let operations = [
+            &mut path.get,
+            &mut path.post,
+            &mut path.put,
+            &mut path.patch,
+            &mut path.delete,
+        ];
+        for operation in operations.into_iter().flatten() {
+            let capabilities = required_capabilities(operation);
+            if capabilities.is_empty() {
+                continue;
+            }
+            let required = format!("Requires `{}`.", capabilities.join("` and `"));
+            operation.description = Some(match operation.description.take() {
+                Some(description) => format!("{required} {description}"),
+                None => required,
+            });
+        }
+    }
 }
 
 /// Builds the `/docs` router, serving the merged OpenAPI spec and Swagger UI.

@@ -379,7 +379,7 @@ pub(crate) async fn get_performance(
         (status = 409, description = "A performance already has this date, stream number and performance number", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn create_performance(
     State(state): State<AppState>,
@@ -442,7 +442,7 @@ pub(crate) async fn create_performance(
         (status = 409, description = "A performance already has this date, stream number and performance number", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn update_performance(
     State(state): State<AppState>,
@@ -495,7 +495,7 @@ pub(crate) async fn update_performance(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "performances",
-    security(("session" = []))
+    security(("session" = [capabilities::PERFORMANCES_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_performance(
     State(state): State<AppState>,

@@ -210,7 +210,7 @@ pub(crate) async fn get_artist(
         (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn create_artist(
     State(state): State<AppState>,
@@ -246,7 +246,7 @@ pub(crate) async fn create_artist(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn update_artist(
     State(state): State<AppState>,
@@ -281,7 +281,7 @@ pub(crate) async fn update_artist(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_artist(
     State(state): State<AppState>,
@@ -310,7 +310,7 @@ pub(crate) async fn delete_artist(
         (status = 404, description = "Artist not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn create_artist_link(
     State(state): State<AppState>,
@@ -354,7 +354,7 @@ pub(crate) async fn create_artist_link(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn update_artist_link(
     State(state): State<AppState>,
@@ -396,7 +396,7 @@ pub(crate) async fn update_artist_link(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artists",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTISTS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_artist_link(
     State(state): State<AppState>,

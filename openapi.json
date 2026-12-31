@@ -84,6 +84,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "create_artist",
         "requestBody": {
           "content": {
@@ -129,7 +130,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -179,6 +182,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "update_artist",
         "parameters": [
           {
@@ -246,7 +250,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       },
@@ -254,6 +260,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "delete_artist",
         "parameters": [
           {
@@ -304,7 +311,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -314,6 +323,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "upload_artist_image",
         "parameters": [
           {
@@ -401,7 +411,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -411,6 +423,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "link_artist_image",
         "parameters": [
           {
@@ -488,7 +501,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -498,6 +513,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "delete_artist_image",
         "parameters": [
           {
@@ -558,7 +574,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       },
@@ -566,6 +584,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "update_artist_image_kind",
         "parameters": [
           {
@@ -653,7 +672,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -663,6 +684,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "create_artist_link",
         "parameters": [
           {
@@ -740,7 +762,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -750,6 +774,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "delete_artist_link",
         "parameters": [
           {
@@ -810,7 +835,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       },
@@ -818,6 +845,7 @@
         "tags": [
           "artists"
         ],
+        "description": "Requires `artists:manage_any`.",
         "operationId": "update_artist_link",
         "parameters": [
           {
@@ -905,7 +933,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artists:manage_any"
+            ]
           }
         ]
       }
@@ -1006,6 +1036,7 @@
         "tags": [
           "artworks"
         ],
+        "description": "Requires `artworks:manage_any`.",
         "operationId": "create_artwork",
         "requestBody": {
           "content": {
@@ -1081,7 +1112,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artworks:manage_any"
+            ]
           }
         ]
       }
@@ -1091,6 +1124,7 @@
         "tags": [
           "artworks"
         ],
+        "description": "Requires `artworks:manage_any`.",
         "operationId": "link_artwork",
         "requestBody": {
           "content": {
@@ -1156,7 +1190,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artworks:manage_any"
+            ]
           }
         ]
       }
@@ -1206,6 +1242,7 @@
         "tags": [
           "artworks"
         ],
+        "description": "Requires `artworks:manage_any`.",
         "operationId": "update_artwork",
         "parameters": [
           {
@@ -1283,7 +1320,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artworks:manage_any"
+            ]
           }
         ]
       },
@@ -1291,6 +1330,7 @@
         "tags": [
           "artworks"
         ],
+        "description": "Requires `artworks:manage_any`.",
         "operationId": "delete_artwork",
         "parameters": [
           {
@@ -1341,7 +1381,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "artworks:manage_any"
+            ]
           }
         ]
       }
@@ -1351,6 +1393,7 @@
         "tags": [
           "capabilities"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "list_capabilities",
         "responses": {
           "200": {
@@ -1389,7 +1432,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -1430,6 +1475,7 @@
         "tags": [
           "pages"
         ],
+        "description": "Unpublished pages are only included with `pages:manage_any`.",
         "operationId": "list_pages",
         "parameters": [
           {
@@ -1444,7 +1490,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Pages of the category in display order. Unpublished pages are only included for users with sufficient permissions.",
+            "description": "Pages of the category in display order",
             "content": {
               "application/json": {
                 "schema": {
@@ -1456,12 +1502,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       },
       "post": {
         "tags": [
           "pages"
         ],
+        "description": "Requires `pages:manage_any`.",
         "operationId": "create_page",
         "requestBody": {
           "content": {
@@ -1527,7 +1580,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "pages:manage_any"
+            ]
           }
         ]
       }
@@ -1537,6 +1592,7 @@
         "tags": [
           "pages"
         ],
+        "description": "Requires `pages:manage_any`.",
         "operationId": "reorder_pages",
         "requestBody": {
           "content": {
@@ -1585,7 +1641,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "pages:manage_any"
+            ]
           }
         ]
       }
@@ -1595,6 +1653,7 @@
         "tags": [
           "pages"
         ],
+        "description": "Unpublished pages require `pages:manage_any`.",
         "operationId": "get_page",
         "parameters": [
           {
@@ -1629,12 +1688,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       },
       "put": {
         "tags": [
           "pages"
         ],
+        "description": "Requires `pages:manage_any`.",
         "operationId": "update_page",
         "parameters": [
           {
@@ -1722,7 +1788,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "pages:manage_any"
+            ]
           }
         ]
       },
@@ -1730,6 +1798,7 @@
         "tags": [
           "pages"
         ],
+        "description": "Requires `pages:manage_any`.",
         "operationId": "delete_page",
         "parameters": [
           {
@@ -1780,7 +1849,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "pages:manage_any"
+            ]
           }
         ]
       }
@@ -1790,6 +1861,7 @@
         "tags": [
           "pages"
         ],
+        "description": "Requires `pages:manage_any`.",
         "operationId": "upload_page_image",
         "parameters": [
           {
@@ -1877,7 +1949,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "pages:manage_any"
+            ]
           }
         ]
       }
@@ -1968,6 +2042,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "create_performance",
         "requestBody": {
           "content": {
@@ -2033,7 +2108,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -2083,6 +2160,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "update_performance",
         "parameters": [
           {
@@ -2170,7 +2248,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       },
@@ -2178,6 +2258,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "delete_performance",
         "parameters": [
           {
@@ -2228,7 +2309,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -2238,6 +2321,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "upload_audio",
         "parameters": [
           {
@@ -2335,7 +2419,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -2345,6 +2431,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "add_audio_link",
         "parameters": [
           {
@@ -2422,7 +2509,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -2432,6 +2521,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "delete_audio",
         "parameters": [
           {
@@ -2492,7 +2582,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       },
@@ -2500,6 +2592,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "update_audio_kind",
         "parameters": [
           {
@@ -2587,7 +2680,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -2637,6 +2732,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "put_performance_lyrics",
         "parameters": [
           {
@@ -2697,7 +2793,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       },
@@ -2705,6 +2803,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "delete_performance_lyrics",
         "parameters": [
           {
@@ -2755,7 +2854,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -2765,6 +2866,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "list_performance_plays",
         "parameters": [
           {
@@ -2844,7 +2946,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       },
@@ -2986,6 +3090,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "upload_video",
         "parameters": [
           {
@@ -3083,7 +3188,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -3093,6 +3200,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "add_video_link",
         "parameters": [
           {
@@ -3170,7 +3278,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -3180,6 +3290,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "delete_video",
         "parameters": [
           {
@@ -3240,7 +3351,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       },
@@ -3248,6 +3361,7 @@
         "tags": [
           "performances"
         ],
+        "description": "Requires `performances:manage_any`.",
         "operationId": "update_video_kind",
         "parameters": [
           {
@@ -3335,7 +3449,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "performances:manage_any"
+            ]
           }
         ]
       }
@@ -3345,6 +3461,7 @@
         "tags": [
           "playlists"
         ],
+        "description": "Private playlists are only included with `playlists:view_private`.",
         "operationId": "list_playlists",
         "parameters": [
           {
@@ -3408,7 +3525,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Returns public playlists, or all playlists for users with sufficient permissions.",
+            "description": "Paged list of playlists",
             "content": {
               "application/json": {
                 "schema": {
@@ -3417,12 +3534,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       },
       "post": {
         "tags": [
           "playlists"
         ],
+        "description": "Official playlists require `playlists:create_official`, favorites require `playlists:create_favorites`.",
         "operationId": "create_playlist",
         "requestBody": {
           "content": {
@@ -3498,6 +3622,7 @@
         "tags": [
           "playlists"
         ],
+        "description": "Private playlists require being the owner or `playlists:view_private`, or `favorites:view_any` for favorites.",
         "operationId": "get_playlist",
         "parameters": [
           {
@@ -3542,12 +3667,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       },
       "put": {
         "tags": [
           "playlists"
         ],
+        "description": "Requires being the owner or `playlists:manage_any`.",
         "operationId": "update_playlist",
         "parameters": [
           {
@@ -3633,6 +3765,7 @@
         "tags": [
           "playlists"
         ],
+        "description": "Requires being the owner or `playlists:manage_any`.",
         "operationId": "delete_playlist",
         "parameters": [
           {
@@ -3703,6 +3836,7 @@
         "tags": [
           "playlists"
         ],
+        "description": "Private playlists require being the owner or `playlists:view_private`, or `favorites:view_any` for favorites.",
         "operationId": "list_playlist_performances",
         "parameters": [
           {
@@ -3750,12 +3884,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       },
       "post": {
         "tags": [
           "playlists"
         ],
+        "description": "Requires being the owner or `playlists:manage_any`. Favorites can only be changed by their owner.",
         "operationId": "add_playlist_performances",
         "parameters": [
           {
@@ -3834,6 +3975,7 @@
         "tags": [
           "playlists"
         ],
+        "description": "Requires being the owner or `playlists:manage_any`. Favorites can only be changed by their owner.",
         "operationId": "remove_playlist_performances",
         "parameters": [
           {
@@ -3985,6 +4127,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "create_song",
         "requestBody": {
           "content": {
@@ -4040,7 +4183,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       }
@@ -4090,6 +4235,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "update_song",
         "parameters": [
           {
@@ -4167,7 +4313,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       },
@@ -4175,6 +4323,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "delete_song",
         "parameters": [
           {
@@ -4225,7 +4374,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       }
@@ -4235,6 +4386,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "upload_song_image",
         "parameters": [
           {
@@ -4322,7 +4474,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       }
@@ -4332,6 +4486,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "link_song_image",
         "parameters": [
           {
@@ -4409,7 +4564,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       }
@@ -4419,6 +4576,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "delete_song_image",
         "parameters": [
           {
@@ -4479,7 +4637,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       },
@@ -4487,6 +4647,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "update_song_image_kind",
         "parameters": [
           {
@@ -4574,7 +4735,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       }
@@ -4624,6 +4787,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "put_song_lyrics",
         "parameters": [
           {
@@ -4684,7 +4848,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       },
@@ -4692,6 +4858,7 @@
         "tags": [
           "songs"
         ],
+        "description": "Requires `songs:manage_any`.",
         "operationId": "delete_song_lyrics",
         "parameters": [
           {
@@ -4742,7 +4909,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "songs:manage_any"
+            ]
           }
         ]
       }
@@ -4821,6 +4990,7 @@
         "tags": [
           "soundbites"
         ],
+        "description": "Requires `soundbites:manage_any`.",
         "operationId": "create_soundbite",
         "requestBody": {
           "content": {
@@ -4886,7 +5056,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "soundbites:manage_any"
+            ]
           }
         ]
       }
@@ -4896,6 +5068,7 @@
         "tags": [
           "soundbites"
         ],
+        "description": "Requires `soundbites:manage_any`.",
         "operationId": "update_soundbite",
         "parameters": [
           {
@@ -4983,7 +5156,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "soundbites:manage_any"
+            ]
           }
         ]
       },
@@ -4991,6 +5166,7 @@
         "tags": [
           "soundbites"
         ],
+        "description": "Requires `soundbites:manage_any`.",
         "operationId": "delete_soundbite",
         "parameters": [
           {
@@ -5041,7 +5217,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "soundbites:manage_any"
+            ]
           }
         ]
       }
@@ -5051,6 +5229,7 @@
         "tags": [
           "soundbites"
         ],
+        "description": "Requires `soundbites:manage_any`.",
         "operationId": "upload_soundbite_audio",
         "parameters": [
           {
@@ -5138,7 +5317,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "soundbites:manage_any"
+            ]
           }
         ]
       }
@@ -5148,6 +5329,7 @@
         "tags": [
           "soundbites"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "list_soundbite_plays",
         "parameters": [
           {
@@ -5227,7 +5409,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       },
@@ -5390,6 +5574,7 @@
         "tags": [
           "tags"
         ],
+        "description": "Requires `tags:manage_any`.",
         "operationId": "create_tag",
         "requestBody": {
           "content": {
@@ -5435,7 +5620,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "tags:manage_any"
+            ]
           }
         ]
       }
@@ -5485,6 +5672,7 @@
         "tags": [
           "tags"
         ],
+        "description": "Requires `tags:manage_any`.",
         "operationId": "delete_tag",
         "parameters": [
           {
@@ -5535,7 +5723,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "tags:manage_any"
+            ]
           }
         ]
       }
@@ -5545,6 +5735,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "search_users",
         "parameters": [
           {
@@ -5613,7 +5804,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -5623,6 +5816,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "update_user",
         "parameters": [
           {
@@ -5710,7 +5904,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -5720,6 +5916,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "list_user_capabilities",
         "parameters": [
           {
@@ -5780,7 +5977,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       },
@@ -5788,6 +5987,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "grant_capability",
         "parameters": [
           {
@@ -5858,7 +6058,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -5868,6 +6070,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "revoke_capability",
         "parameters": [
           {
@@ -5927,7 +6130,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -5937,6 +6142,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user or `favorites:view_any`.",
         "operationId": "list_user_favorite_artworks",
         "parameters": [
           {
@@ -6065,6 +6271,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user or `favorites:view_any`.",
         "operationId": "list_user_favorite_artwork_ids",
         "parameters": [
           {
@@ -6126,6 +6333,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user.",
         "operationId": "add_user_favorite_artwork",
         "parameters": [
           {
@@ -6194,6 +6402,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user.",
         "operationId": "remove_user_favorite_artwork",
         "parameters": [
           {
@@ -6254,6 +6463,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user or `favorites:view_any`.",
         "operationId": "list_user_favorite_performances",
         "parameters": [
           {
@@ -6324,6 +6534,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user or `favorites:view_any`.",
         "operationId": "list_user_favorite_soundbites",
         "parameters": [
           {
@@ -6430,6 +6641,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user or `favorites:view_any`.",
         "operationId": "list_user_favorite_soundbite_ids",
         "parameters": [
           {
@@ -6491,6 +6703,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user.",
         "operationId": "add_user_favorite_soundbite",
         "parameters": [
           {
@@ -6559,6 +6772,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user.",
         "operationId": "remove_user_favorite_soundbite",
         "parameters": [
           {
@@ -6619,6 +6833,7 @@
         "tags": [
           "users"
         ],
+        "description": "Private playlists are only included for their owner or with `playlists:view_private`. Favorites are only included when filtering by that kind, for their owner or with `favorites:view_any`.",
         "operationId": "list_user_playlists",
         "parameters": [
           {
@@ -6692,7 +6907,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Playlists for this user. Returns all playlists when viewing your own profile or with sufficient permissions, otherwise public only. Favorites are only returned to their owner when filtering by that kind.",
+            "description": "Paged list of this user's playlists",
             "content": {
               "application/json": {
                 "schema": {
@@ -6711,7 +6926,13 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {},
+          {
+            "session": []
+          }
+        ]
       }
     },
     "/api/users/{id}/playlists/containing/{performance_id}": {
@@ -6719,6 +6940,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires being the user or `playlists:view_private`. Favorites are only included for their owner or with `favorites:view_any`.",
         "operationId": "get_user_playlists_containing_performance",
         "parameters": [
           {
@@ -6744,7 +6966,7 @@
         ],
         "responses": {
           "200": {
-            "description": "IDs of this user's playlists that contain the given performance. Favorites are only returned to their owner.",
+            "description": "IDs of this user's playlists that contain the given performance",
             "content": {
               "application/json": {
                 "schema": {
@@ -6790,6 +7012,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "list_user_performance_plays",
         "parameters": [
           {
@@ -6869,7 +7092,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       },
@@ -6877,6 +7102,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "delete_user_performance_plays",
         "parameters": [
           {
@@ -6927,7 +7153,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       }
@@ -6937,6 +7165,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "delete_user_plays_on_performance",
         "parameters": [
           {
@@ -6997,7 +7226,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       }
@@ -7007,6 +7238,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "list_user_soundbite_plays",
         "parameters": [
           {
@@ -7086,7 +7318,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       },
@@ -7094,6 +7328,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "delete_user_soundbite_plays",
         "parameters": [
           {
@@ -7144,7 +7379,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       }
@@ -7154,6 +7391,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `plays:manage_any`.",
         "operationId": "delete_user_plays_on_soundbite",
         "parameters": [
           {
@@ -7214,7 +7452,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "plays:manage_any"
+            ]
           }
         ]
       }
@@ -7224,6 +7464,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "suspend_user",
         "parameters": [
           {
@@ -7311,7 +7552,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       },
@@ -7319,6 +7562,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "unsuspend_user",
         "parameters": [
           {
@@ -7376,7 +7620,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -7386,6 +7632,7 @@
         "tags": [
           "users"
         ],
+        "description": "Requires `capabilities:manage`.",
         "operationId": "list_user_suspensions",
         "parameters": [
           {
@@ -7446,7 +7693,9 @@
         },
         "security": [
           {
-            "session": []
+            "session": [
+              "capabilities:manage"
+            ]
           }
         ]
       }
@@ -7594,6 +7843,7 @@
           }
         },
         "security": [
+          {},
           {
             "session": []
           }

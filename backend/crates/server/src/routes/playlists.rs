@@ -134,11 +134,13 @@ async fn get_manageable_playlist(
 #[utoipa::path(
     get,
     path = "/api/playlists",
+    description = "Private playlists are only included with `playlists:view_private`.",
     params(PlaylistListParams),
     responses(
-        (status = 200, description = "Returns public playlists, or all playlists for users with sufficient permissions.", body = PagedResponse<PlaylistResponse>),
+        (status = 200, description = "Paged list of playlists", body = PagedResponse<PlaylistResponse>),
     ),
-    tag = "playlists"
+    tag = "playlists",
+    security((), ("session" = []))
 )]
 pub(crate) async fn list_playlists(
     State(state): State<AppState>,
@@ -179,13 +181,15 @@ pub(crate) async fn list_playlists(
 #[utoipa::path(
     get,
     path = "/api/playlists/{id}",
+    description = "Private playlists require being the owner or `playlists:view_private`, or `favorites:view_any` for favorites.",
     params(("id" = Uuid, Path, description = "Playlist ID")),
     responses(
         (status = 200, description = "Playlist detail", body = PlaylistResponse),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
-    tag = "playlists"
+    tag = "playlists",
+    security((), ("session" = []))
 )]
 pub(crate) async fn get_playlist(
     State(state): State<AppState>,
@@ -199,6 +203,7 @@ pub(crate) async fn get_playlist(
 #[utoipa::path(
     post,
     path = "/api/playlists",
+    description = "Official playlists require `playlists:create_official`, favorites require `playlists:create_favorites`.",
     request_body = CreatePlaylistRequest,
     responses(
         (status = 201, description = "Created playlist", body = PlaylistResponse),
@@ -252,6 +257,7 @@ pub(crate) async fn create_playlist(
 #[utoipa::path(
     put,
     path = "/api/playlists/{id}",
+    description = "Requires being the owner or `playlists:manage_any`.",
     params(("id" = Uuid, Path, description = "Playlist ID")),
     request_body = UpdatePlaylistRequest,
     responses(
@@ -297,6 +303,7 @@ pub(crate) async fn update_playlist(
 #[utoipa::path(
     delete,
     path = "/api/playlists/{id}",
+    description = "Requires being the owner or `playlists:manage_any`.",
     params(("id" = Uuid, Path, description = "Playlist ID")),
     responses(
         (status = 204, description = "Deleted"),
@@ -327,13 +334,15 @@ pub(crate) async fn delete_playlist(
 #[utoipa::path(
     get,
     path = "/api/playlists/{id}/performances",
+    description = "Private playlists require being the owner or `playlists:view_private`, or `favorites:view_any` for favorites.",
     params(("id" = Uuid, Path, description = "Playlist ID")),
     responses(
         (status = 200, description = "Ordered performances in this playlist", body = Vec<PlaylistEntry>),
         (status = 403, description = "Forbidden", body = ErrorResponse),
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
-    tag = "playlists"
+    tag = "playlists",
+    security((), ("session" = []))
 )]
 pub(crate) async fn list_playlist_performances(
     State(state): State<AppState>,
@@ -359,6 +368,7 @@ pub(crate) async fn list_playlist_performances(
 #[utoipa::path(
     post,
     path = "/api/playlists/{id}/performances",
+    description = "Requires being the owner or `playlists:manage_any`. Favorites can only be changed by their owner.",
     params(("id" = Uuid, Path, description = "Playlist ID")),
     request_body = AddPerformancesRequest,
     responses(
@@ -391,6 +401,7 @@ pub(crate) async fn add_playlist_performances(
 #[utoipa::path(
     delete,
     path = "/api/playlists/{id}/performances",
+    description = "Requires being the owner or `playlists:manage_any`. Favorites can only be changed by their owner.",
     params(("id" = Uuid, Path, description = "Playlist ID")),
     request_body = RemovePerformancesRequest,
     responses(

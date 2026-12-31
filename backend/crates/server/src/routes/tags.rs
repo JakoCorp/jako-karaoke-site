@@ -74,7 +74,7 @@ pub(crate) async fn get_tag(
         (status = 403, description = "Forbidden", body = ErrorResponse),
     ),
     tag = "tags",
-    security(("session" = []))
+    security(("session" = [capabilities::TAGS_MANAGE_ANY]))
 )]
 pub(crate) async fn create_tag(
     State(state): State<AppState>,
@@ -98,7 +98,7 @@ pub(crate) async fn create_tag(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "tags",
-    security(("session" = []))
+    security(("session" = [capabilities::TAGS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_tag(
     State(state): State<AppState>,

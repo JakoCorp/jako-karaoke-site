@@ -350,7 +350,7 @@ pub(crate) async fn get_artwork(
         (status = 413, description = "File too large", body = ErrorResponse),
     ),
     tag = "artworks",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTWORKS_MANAGE_ANY]))
 )]
 pub(crate) async fn create_artwork(
     State(state): State<AppState>,
@@ -378,7 +378,7 @@ pub(crate) async fn create_artwork(
         (status = 409, description = "The video already is an artwork", body = ErrorResponse),
     ),
     tag = "artworks",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTWORKS_MANAGE_ANY]))
 )]
 pub(crate) async fn link_artwork(
     State(state): State<AppState>,
@@ -410,7 +410,7 @@ pub(crate) async fn link_artwork(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artworks",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTWORKS_MANAGE_ANY]))
 )]
 pub(crate) async fn update_artwork(
     State(state): State<AppState>,
@@ -446,7 +446,7 @@ pub(crate) async fn update_artwork(
         (status = 404, description = "Not found", body = ErrorResponse),
     ),
     tag = "artworks",
-    security(("session" = []))
+    security(("session" = [capabilities::ARTWORKS_MANAGE_ANY]))
 )]
 pub(crate) async fn delete_artwork(
     State(state): State<AppState>,

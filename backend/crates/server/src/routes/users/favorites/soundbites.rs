@@ -25,6 +25,7 @@ use crate::{
 #[utoipa::path(
     get,
     path = "/api/users/{id}/favorites/soundbites",
+    description = "Requires being the user or `favorites:view_any`.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         SoundbiteListParams,
@@ -70,6 +71,7 @@ pub(crate) async fn list_user_favorite_soundbites(
 #[utoipa::path(
     get,
     path = "/api/users/{id}/favorites/soundbites/ids",
+    description = "Requires being the user or `favorites:view_any`.",
     params(("id" = Uuid, Path, description = "User ID")),
     responses(
         (status = 200, description = "IDs of every soundbite this user marked as favorite", body = Vec<Uuid>),
@@ -93,6 +95,7 @@ pub(crate) async fn list_user_favorite_soundbite_ids(
 #[utoipa::path(
     put,
     path = "/api/users/{id}/favorites/soundbites/{soundbite_id}",
+    description = "Requires being the user.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         ("soundbite_id" = Uuid, Path, description = "Soundbite ID"),
@@ -122,6 +125,7 @@ pub(crate) async fn add_user_favorite_soundbite(
 #[utoipa::path(
     delete,
     path = "/api/users/{id}/favorites/soundbites/{soundbite_id}",
+    description = "Requires being the user.",
     params(
         ("id" = Uuid, Path, description = "User ID"),
         ("soundbite_id" = Uuid, Path, description = "Soundbite ID"),
