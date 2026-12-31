@@ -47,7 +47,7 @@ async fn read_audio_upload(multipart: &mut Multipart) -> Result<UploadedAudio, A
             ApiError::BadRequest(e.to_string())
         })?;
         return Ok(UploadedAudio {
-            data: bytes.to_vec(),
+            data: bytes,
             content_type,
             filename,
             title: None,

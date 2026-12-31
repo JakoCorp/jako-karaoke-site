@@ -159,7 +159,7 @@ pub(crate) async fn build_performance_summaries(
     Ok(items)
 }
 
-pub fn router() -> Router<AppState> {
+pub fn router(max_upload_bytes: usize) -> Router<AppState> {
     Router::new()
         .route("/", get(list_performances).post(create_performance))
         .route(
@@ -170,7 +170,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/{id}/audio",
-            post(audio::upload_audio).layer(DefaultBodyLimit::max(500 * 1024 * 1024)),
+            post(audio::upload_audio).layer(DefaultBodyLimit::max(max_upload_bytes)),
         )
         .route("/{id}/audio/link", post(audio::add_audio_link))
         .route(
@@ -179,7 +179,7 @@ pub fn router() -> Router<AppState> {
         )
         .route(
             "/{id}/video",
-            post(video::upload_video).layer(DefaultBodyLimit::max(500 * 1024 * 1024)),
+            post(video::upload_video).layer(DefaultBodyLimit::max(max_upload_bytes)),
         )
         .route("/{id}/video/link", post(video::add_video_link))
         .route(

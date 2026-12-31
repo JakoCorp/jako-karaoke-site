@@ -69,7 +69,7 @@ pub(crate) async fn create_from_upload(
     created_by: Uuid,
     upload: ArtworkUpload,
 ) -> Result<Artwork, ApiError> {
-    let hash = content_hash(upload.data.clone()).await?;
+    let hash = assets::content_hash(upload.data.clone()).await?;
     let existing = queries::assets::get_by_hash(&state.pool, &hash).await?;
     if let Some(asset) = &existing
         && let Some(artwork) = queries::artworks::get_by_asset_id(&state.pool, asset.id).await?
@@ -275,13 +275,6 @@ async fn video_renditions(state: &AppState, data: &[u8]) -> Result<Option<Rendit
             other => ApiError::Internal(other.to_string()),
         })?;
     Ok(Some(render(frame.into(), imaging::render_still).await?.1))
-}
-
-/// Hashes on a blocking thread, since a large upload would stall the runtime.
-async fn content_hash(data: Bytes) -> Result<String, ApiError> {
-    tokio::task::spawn_blocking(move || hex::encode(Sha256::digest(&data)))
-        .await
-        .map_err(|e| ApiError::Internal(format!("hashing task failed: {e}")))
 }
 
 /// Runs `renderer` on a blocking thread, since it is CPU bound, and returns the data with its

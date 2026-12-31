@@ -5,7 +5,7 @@ server {
     server_name ${API_DOMAIN};
 
     # Largest upload. The backend enforces each route's own limit.
-    client_max_body_size 100m;
+    client_max_body_size ${MAX_UPLOAD_MB}m;
 
     location / {
         proxy_pass http://backend:3000;

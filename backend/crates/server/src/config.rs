@@ -1,12 +1,13 @@
 //! Application configuration loaded from environment variables.
 
-use std::env;
+use std::{env, num::NonZeroU32};
 
 use chrono::TimeDelta;
 use croner::Cron;
 use url::Url;
 
 const DEFAULT_PORT: u16 = 3000;
+const DEFAULT_MAX_UPLOAD_MB: u32 = 100;
 const DEFAULT_BACKUP_SCHEDULE: &str = "0 3 * * *";
 const DEFAULT_BACKUP_KEEP_DAYS: u32 = 14;
 
@@ -25,6 +26,8 @@ pub struct Config {
     pub storage_base_url: String,
     /// Serves the file store at `/files` for setups without a separate file server.
     pub serve_files: bool,
+    /// Largest asset upload in bytes. Defaults to 100 MB.
+    pub max_upload_bytes: usize,
     /// Directory where backup archives are written. Defaults to `backups`.
     pub backup_path: String,
     /// Scheduled backups, `None` unless enabled.
@@ -89,6 +92,7 @@ impl Config {
     /// `PORT` defaults to `3000` if unset.
     /// `FRONTEND_URL` defaults to `/`.
     /// `SERVE_FILES` defaults to off.
+    /// `MAX_UPLOAD_MB` defaults to `100`.
     /// `BACKUP_PATH` defaults to `backups`.
     /// `BACKUP_SCHEDULE` defaults to `0 3 * * *` and `BACKUP_KEEP_DAYS` to `14`, and both are
     /// only read when `BACKUP_SCHEDULE_ENABLED` is set.
@@ -98,8 +102,8 @@ impl Config {
     /// # Errors
     ///
     /// Returns [`ConfigError::Missing`] for any required variable that is absent,
-    /// or [`ConfigError::Invalid`] if `PORT`, `BACKUP_SCHEDULE` or `BACKUP_KEEP_DAYS` cannot be
-    /// parsed.
+    /// or [`ConfigError::Invalid`] if `PORT`, `MAX_UPLOAD_MB`, `BACKUP_SCHEDULE` or
+    /// `BACKUP_KEEP_DAYS` cannot be parsed.
     pub fn from_env() -> Result<Self, ConfigError> {
         let port = match optional("PORT") {
             Some(port) => port
@@ -116,6 +120,7 @@ impl Config {
                 .map_err(|_| ConfigError::Missing("STORAGE_PATH"))?,
             storage_base_url: base_url("STORAGE_BASE_URL")?,
             serve_files: flag("SERVE_FILES"),
+            max_upload_bytes: max_upload_bytes()?,
             backup_path: env::var("BACKUP_PATH").unwrap_or_else(|_| "backups".into()),
             backup_schedule: backup_schedule()?,
             commit: optional("GIT_COMMIT").unwrap_or_else(|| "unknown".into()),
@@ -133,6 +138,17 @@ impl Config {
             dev_auth: flag("DEV_AUTH"),
         })
     }
+}
+
+fn max_upload_bytes() -> Result<usize, ConfigError> {
+    let megabytes = match optional("MAX_UPLOAD_MB") {
+        Some(megabytes) => megabytes
+            .parse::<NonZeroU32>()
+            .map_err(|_| ConfigError::Invalid("MAX_UPLOAD_MB"))?
+            .get(),
+        None => DEFAULT_MAX_UPLOAD_MB,
+    };
+    Ok(megabytes as usize * 1024 * 1024)
 }
 
 fn backup_schedule() -> Result<Option<BackupSchedule>, ConfigError> {

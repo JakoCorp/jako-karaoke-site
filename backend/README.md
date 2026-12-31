@@ -13,6 +13,7 @@ Configuration is read from environment variables at startup. For local developme
 | `STORAGE_PATH` | Absolute path where uploaded media files are stored on disk |
 | `STORAGE_BASE_URL` | Public base HTTP/HTTPS URL that maps to `STORAGE_PATH` |
 | `SERVE_FILES` | Set to `true` or `1` to serve `STORAGE_PATH` at `/files`, for setups without a separate file server (e.g. `STORAGE_BASE_URL` / `http://localhost:3000/files`). Defaults to off. |
+| `MAX_UPLOAD_MB` | Largest asset upload in MB. Defaults to `100`. |
 | `BACKUP_PATH` | Directory where the `backup` command writes archives. Defaults to `backups`. Must not be inside `STORAGE_PATH`. |
 | `BACKUP_SCHEDULE_ENABLED` | Set to `true` or `1` to take backups on `BACKUP_SCHEDULE`. Defaults to off. |
 | `BACKUP_SCHEDULE` | Cron expression in UTC for scheduled backups (e.g. `0 3 * * *` or `@daily`). Defaults to `0 3 * * *`. |
