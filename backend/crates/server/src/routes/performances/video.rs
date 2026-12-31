@@ -2,11 +2,9 @@
 
 use axum::{
     Json,
-    body::Bytes,
     extract::{Multipart, Path, State},
     http::StatusCode,
 };
-use tracing::error;
 use uuid::Uuid;
 
 use api_types::{
@@ -20,12 +18,8 @@ use db::{
 };
 
 use crate::{
-    assets::{self, NewFile},
-    auth::middleware::AuthUser,
-    capabilities, convert,
-    error::ApiError,
-    media::{self, MediaKind},
-    state::AppState,
+    assets, auth::middleware::AuthUser, capabilities, convert, error::ApiError, media::MediaKind,
+    multipart, state::AppState,
 };
 
 /// Placeholder schema for video multipart upload bodies.
@@ -39,89 +33,6 @@ pub(crate) struct VideoUpload {
     pub title: Option<String>,
     pub credits: Option<String>,
     pub source_url: Option<String>,
-}
-
-struct VideoFields {
-    data: Bytes,
-    content_type: String,
-    filename: Option<String>,
-    kind: String,
-    title: Option<String>,
-    credits: Option<String>,
-    source_url: Option<String>,
-}
-
-async fn read_video_fields(multipart: &mut Multipart) -> Result<VideoFields, ApiError> {
-    let mut data: Option<Bytes> = None;
-    let mut content_type = String::new();
-    let mut filename: Option<String> = None;
-    let mut kind: Option<String> = None;
-    let mut title: Option<String> = None;
-    let mut credits: Option<String> = None;
-    let mut source_url: Option<String> = None;
-
-    while let Some(field) = multipart.next_field().await.map_err(|e| {
-        error!("multipart field error: {e:?}");
-        ApiError::BadRequest(e.to_string())
-    })? {
-        match field.name() {
-            Some("file") => {
-                content_type = field
-                    .content_type()
-                    .unwrap_or("application/octet-stream")
-                    .to_string();
-                filename = field.file_name().map(str::to_string);
-                data = Some(field.bytes().await.map_err(|e| {
-                    error!("multipart read error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?);
-            }
-            Some("kind") => {
-                kind = Some(field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?);
-            }
-            Some("title") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    title = Some(text);
-                }
-            }
-            Some("credits") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    credits = Some(text);
-                }
-            }
-            Some("source_url") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    source_url = Some(text);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    Ok(VideoFields {
-        data: data.ok_or_else(|| ApiError::BadRequest("missing 'file' field".into()))?,
-        content_type,
-        filename,
-        kind: kind.ok_or_else(|| ApiError::BadRequest("missing 'kind' field".into()))?,
-        title,
-        credits,
-        source_url,
-    })
 }
 
 fn parse_video_kind(kind: &str) -> Result<&'static str, ApiError> {
@@ -166,35 +77,16 @@ pub(crate) async fn upload_video(
         .await?
         .ok_or(ApiError::NotFound)?;
 
-    let fields = read_video_fields(&mut multipart).await?;
-    let kind = parse_video_kind(&fields.kind)?;
-    let title = fields.title.or_else(|| fields.filename.clone());
-    let extension = media::resolve_ext(
+    let upload = multipart::read_attributed_file(&mut multipart).await?;
+    let kind = parse_video_kind(&upload.kind)?;
+    let asset = assets::save_upload(
+        &state,
         MediaKind::Video,
-        &fields.content_type,
-        fields.filename.as_deref(),
-    )?;
-    let hash = assets::content_hash(fields.data.clone()).await?;
-
-    let asset = match queries::assets::get_by_hash(&state.pool, &hash).await? {
-        Some(existing) => existing,
-        None => {
-            assets::store_file(
-                &state,
-                NewFile {
-                    subfolder: "video",
-                    extension,
-                    data: &fields.data,
-                    hash,
-                    title,
-                    credits: fields.credits,
-                    source_url: fields.source_url,
-                    length: None,
-                },
-            )
-            .await?
-        }
-    };
+        "video",
+        upload.file,
+        upload.attribution,
+    )
+    .await?;
 
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
     let row = queries::performance_videos::link(

@@ -7,6 +7,7 @@ use lofty::{config::ParseOptions, file::AudioFile, probe::Probe};
 use crate::error::ApiError;
 
 /// The kind of media being uploaded.
+#[derive(Clone, Copy)]
 pub enum MediaKind {
     Audio,
     Video,

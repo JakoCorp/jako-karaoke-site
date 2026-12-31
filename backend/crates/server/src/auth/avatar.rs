@@ -1,11 +1,15 @@
 //! Copies an OAuth provider avatar into local storage and links it to a user.
 
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use db::{error::DbError, models::NewInternalAsset, queries};
+use db::{error::DbError, queries};
 
-use crate::{assets, error::ApiError, media, state::AppState};
+use crate::{
+    assets::{self, Attribution, UploadedFile},
+    error::ApiError,
+    media::MediaKind,
+    state::AppState,
+};
 
 /// Hosts provider avatars are allowed to be downloaded from.
 const ALLOWED_HOSTS: &[&str] = &["static-cdn.jtvnw.net", "cdn.discordapp.com"];
@@ -54,49 +58,37 @@ pub(crate) async fn import_provider_avatar(
         .await
         .map_err(|e| ApiError::BadRequest(format!("avatar download failed: {e}")))?;
 
-    let ext = media::resolve_ext(media::MediaKind::Image, &content_type, Some(url.path()))?;
-    set_user_avatar(state, user_id, &data, ext, Some(avatar_url.to_string())).await
+    let file = UploadedFile {
+        data,
+        content_type,
+        filename: Some(url.path().to_string()),
+    };
+    set_user_avatar(state, user_id, file, Some(avatar_url.to_string())).await
 }
 
-/// Stores `data` as a deduplicated image asset and links it as the user's avatar.
+/// Stores `file` as a deduplicated image asset and links it as the user's avatar.
 ///
 /// A previous avatar asset that nothing else references is deleted along with its file.
 ///
 /// # Errors
 ///
-/// Returns [`ApiError::BadRequest`] if `data` exceeds [`MAX_AVATAR_BYTES`], and an
-/// internal error on storage or database failures.
+/// Returns [`ApiError::BadRequest`] if `file` exceeds [`MAX_AVATAR_BYTES`] or is not a
+/// supported image type, and an internal error on storage or database failures.
 pub(crate) async fn set_user_avatar(
     state: &AppState,
     user_id: Uuid,
-    data: &[u8],
-    ext: &str,
+    file: UploadedFile,
     source_url: Option<String>,
 ) -> Result<(), ApiError> {
-    if data.len() > MAX_AVATAR_BYTES {
+    if file.data.len() > MAX_AVATAR_BYTES {
         return Err(ApiError::BadRequest("avatar file too large".into()));
     }
-    let hash = hex::encode(Sha256::digest(data));
-
-    let asset = if let Some(existing) = queries::assets::get_by_hash(&state.pool, &hash).await? {
-        existing
-    } else {
-        let saved = state.store.save("avatars", ext, data).await?;
-        let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;
-        queries::assets::create_internal(
-            &mut conn,
-            &NewInternalAsset {
-                title: Some("User avatar".to_string()),
-                credits: None,
-                source_url,
-                hash,
-                storage_url: saved.storage_url,
-                internal_path: Some(saved.internal_path),
-                length: None,
-            },
-        )
-        .await?
+    let attribution = Attribution {
+        title: Some("User avatar".to_string()),
+        credits: None,
+        source_url,
     };
+    let asset = assets::save_upload(state, MediaKind::Image, "avatars", file, attribution).await?;
 
     let previous_asset_id = queries::user_avatars::get_asset_id(&state.pool, user_id).await?;
     let mut conn = state.pool.acquire().await.map_err(DbError::Sqlx)?;

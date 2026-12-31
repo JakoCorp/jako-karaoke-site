@@ -16,11 +16,16 @@ use crate::{
     state::AppState,
 };
 
-/// An uploaded audio file with its optional attribution fields.
-pub(crate) struct UploadedAudio {
+/// A received file with the type and name its sender reported.
+pub(crate) struct UploadedFile {
     pub data: Bytes,
     pub content_type: String,
     pub filename: Option<String>,
+}
+
+/// Optional attribution fields of an uploaded file.
+#[derive(Default)]
+pub(crate) struct Attribution {
     pub title: Option<String>,
     pub credits: Option<String>,
     pub source_url: Option<String>,
@@ -75,43 +80,43 @@ pub(crate) async fn store_file(state: &AppState, file: NewFile<'_>) -> Result<As
     Ok(asset)
 }
 
-/// Stores an uploaded audio file as an asset under `subfolder` of the file store.
+/// Stores an uploaded file as an asset under `subfolder` of the file store.
 ///
 /// Reuses the existing asset when a file with the same content hash was uploaded before.
-/// Otherwise the file is saved and its playback length probed. The asset title defaults to
-/// the original filename.
+/// Otherwise the file is saved, and the playback length probed for audio. The asset title
+/// defaults to the original filename.
 ///
 /// # Errors
 ///
-/// Returns [`ApiError::BadRequest`] if the file is not an accepted audio format, and an
-/// internal error on storage or database failures.
-pub(crate) async fn save_audio(
+/// Returns [`ApiError::BadRequest`] if the file is not an accepted format for `media_kind`,
+/// and an internal error on storage or database failures.
+pub(crate) async fn save_upload(
     state: &AppState,
+    media_kind: MediaKind,
     subfolder: &str,
-    upload: UploadedAudio,
+    file: UploadedFile,
+    attribution: Attribution,
 ) -> Result<Asset, ApiError> {
-    let title = upload.title.or_else(|| upload.filename.clone());
-    let ext = media::resolve_ext(
-        MediaKind::Audio,
-        &upload.content_type,
-        upload.filename.as_deref(),
-    )?;
-    let hash = content_hash(upload.data.clone()).await?;
+    let extension = media::resolve_ext(media_kind, &file.content_type, file.filename.as_deref())?;
+    let hash = content_hash(file.data.clone()).await?;
 
     if let Some(existing) = queries::assets::get_by_hash(&state.pool, &hash).await? {
         return Ok(existing);
     }
-    let length = media::audio_length(&upload.data);
+    let length = match media_kind {
+        MediaKind::Audio => media::audio_length(&file.data),
+        MediaKind::Video | MediaKind::Image => None,
+    };
     store_file(
         state,
         NewFile {
             subfolder,
-            extension: ext,
-            data: &upload.data,
+            extension,
+            data: &file.data,
             hash,
-            title,
-            credits: upload.credits,
-            source_url: upload.source_url,
+            title: attribution.title.or(file.filename),
+            credits: attribution.credits,
+            source_url: attribution.source_url,
             length,
         },
     )

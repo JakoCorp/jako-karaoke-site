@@ -2,11 +2,9 @@
 
 use axum::{
     Json,
-    body::Bytes,
     extract::{Multipart, Path, State},
     http::StatusCode,
 };
-use tracing::error;
 use uuid::Uuid;
 
 use api_types::{
@@ -20,12 +18,8 @@ use db::{
 };
 
 use crate::{
-    assets::{self, UploadedAudio},
-    auth::middleware::AuthUser,
-    capabilities, convert,
-    error::ApiError,
-    state::AppState,
-    youtube,
+    assets, auth::middleware::AuthUser, capabilities, convert, error::ApiError, media::MediaKind,
+    multipart, state::AppState, youtube,
 };
 
 /// Placeholder schema for audio multipart upload bodies.
@@ -39,86 +33,6 @@ pub(crate) struct AudioUpload {
     pub title: Option<String>,
     pub credits: Option<String>,
     pub source_url: Option<String>,
-}
-
-struct AudioFields {
-    upload: UploadedAudio,
-    kind: String,
-}
-
-async fn read_audio_fields(multipart: &mut Multipart) -> Result<AudioFields, ApiError> {
-    let mut data: Option<Bytes> = None;
-    let mut content_type = String::new();
-    let mut filename: Option<String> = None;
-    let mut kind: Option<String> = None;
-    let mut title: Option<String> = None;
-    let mut credits: Option<String> = None;
-    let mut source_url: Option<String> = None;
-
-    while let Some(field) = multipart.next_field().await.map_err(|e| {
-        error!("multipart field error: {e:?}");
-        ApiError::BadRequest(e.to_string())
-    })? {
-        match field.name() {
-            Some("file") => {
-                content_type = field
-                    .content_type()
-                    .unwrap_or("application/octet-stream")
-                    .to_string();
-                filename = field.file_name().map(str::to_string);
-                data = Some(field.bytes().await.map_err(|e| {
-                    error!("multipart read error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?);
-            }
-            Some("kind") => {
-                kind = Some(field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?);
-            }
-            Some("title") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    title = Some(text);
-                }
-            }
-            Some("credits") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    credits = Some(text);
-                }
-            }
-            Some("source_url") => {
-                let text = field.text().await.map_err(|e| {
-                    error!("multipart field error: {e:?}");
-                    ApiError::BadRequest(e.to_string())
-                })?;
-                if !text.is_empty() {
-                    source_url = Some(text);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    Ok(AudioFields {
-        upload: UploadedAudio {
-            data: data.ok_or_else(|| ApiError::BadRequest("missing 'file' field".into()))?,
-            content_type,
-            filename,
-            title,
-            credits,
-            source_url,
-        },
-        kind: kind.ok_or_else(|| ApiError::BadRequest("missing 'kind' field".into()))?,
-    })
 }
 
 fn parse_audio_kind(kind: &str) -> Result<&'static str, ApiError> {
@@ -162,9 +76,16 @@ pub(crate) async fn upload_audio(
         .await?
         .ok_or(ApiError::NotFound)?;
 
-    let fields = read_audio_fields(&mut multipart).await?;
-    let kind = parse_audio_kind(&fields.kind)?;
-    let asset = assets::save_audio(&state, "audio", fields.upload).await?;
+    let upload = multipart::read_attributed_file(&mut multipart).await?;
+    let kind = parse_audio_kind(&upload.kind)?;
+    let asset = assets::save_upload(
+        &state,
+        MediaKind::Audio,
+        "audio",
+        upload.file,
+        upload.attribution,
+    )
+    .await?;
 
     let mut tx = state.pool.begin().await.map_err(DbError::Sqlx)?;
     if !queries::performances::lock(&mut tx, id).await? {

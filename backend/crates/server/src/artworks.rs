@@ -15,7 +15,7 @@ use db::{
 };
 
 use crate::{
-    assets::{self, NewFile},
+    assets::{self, NewFile, UploadedFile},
     error::ApiError,
     media::{self, MediaKind},
     state::AppState,
@@ -30,9 +30,7 @@ const VIDEO_EXTENSIONS: [&str; 2] = ["mp4", "webm"];
 
 /// An uploaded image or video with its optional fields.
 pub(crate) struct ArtworkUpload {
-    pub data: Bytes,
-    pub content_type: String,
-    pub filename: Option<String>,
+    pub file: UploadedFile,
     pub title: Option<String>,
     pub source_url: Option<String>,
 }
@@ -69,7 +67,8 @@ pub(crate) async fn create_from_upload(
     created_by: Uuid,
     upload: ArtworkUpload,
 ) -> Result<Artwork, ApiError> {
-    let hash = assets::content_hash(upload.data.clone()).await?;
+    let file = upload.file;
+    let hash = assets::content_hash(file.data.clone()).await?;
     let existing = queries::assets::get_by_hash(&state.pool, &hash).await?;
     if let Some(asset) = &existing
         && let Some(artwork) = queries::artworks::get_by_asset_id(&state.pool, asset.id).await?
@@ -79,18 +78,18 @@ pub(crate) async fn create_from_upload(
 
     let video_extension = media::resolve_ext(
         MediaKind::Video,
-        &upload.content_type,
-        upload.filename.as_deref(),
+        &file.content_type,
+        file.filename.as_deref(),
     )
     .ok()
     .filter(|extension| VIDEO_EXTENSIONS.contains(extension));
     let (media, extension, data, renditions) = match video_extension {
         Some(extension) => {
-            let renditions = video_renditions(state, &upload.data).await?;
-            (ArtworkMedia::Video, extension, upload.data, renditions)
+            let renditions = video_renditions(state, &file.data).await?;
+            (ArtworkMedia::Video, extension, file.data, renditions)
         }
         None => {
-            let (data, renditions) = render(upload.data, imaging::render).await?;
+            let (data, renditions) = render(file.data, imaging::render).await?;
             let extension = renditions.info.format.extension();
             (ArtworkMedia::Image, extension, data, Some(renditions))
         }
@@ -106,7 +105,7 @@ pub(crate) async fn create_from_upload(
                     extension,
                     data: &data,
                     hash,
-                    title: upload.filename,
+                    title: file.filename,
                     credits: None,
                     source_url: upload.source_url,
                     length: None,
