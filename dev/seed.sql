@@ -18,6 +18,7 @@ INSERT INTO user_capabilities (user_id, capability) VALUES
 ('01000000-0000-0000-0000-000000000001', 'soundbites:manage_any'),
 ('01000000-0000-0000-0000-000000000001', 'artworks:manage_any'),
 ('01000000-0000-0000-0000-000000000001', 'pages:manage_any'),
+('01000000-0000-0000-0000-000000000001', 'loading_screens:manage_any'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:view_private'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:create_official'),
 ('01000000-0000-0000-0000-000000000001', 'playlists:create_favorites'),

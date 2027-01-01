@@ -88,6 +88,7 @@ pub async fn reference_count(
             (SELECT count(*) FROM soundbites WHERE asset_id = $1) + \
             (SELECT count(*) FROM user_avatars WHERE asset_id = $1) + \
             (SELECT count(*) FROM page_images WHERE asset_id = $1) + \
+            (SELECT count(*) FROM loading_screens WHERE asset_id = $1) + \
             (SELECT count(*) FROM artworks \
                 WHERE asset_id = $1 OR sample_asset_id = $1 OR thumbnail_asset_id = $1)",
     )

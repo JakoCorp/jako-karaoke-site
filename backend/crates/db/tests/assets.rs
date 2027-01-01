@@ -4,7 +4,7 @@ use db::models::artwork::NewArtwork;
 use db::models::asset::{NewExternalAsset, NewInternalAsset};
 use db::models::page::NewPage;
 use db::models::soundbite::NewSoundbite;
-use db::queries::{artists, artworks, assets, pages, soundbites};
+use db::queries::{artists, artworks, assets, loading_screens, pages, soundbites};
 use sqlx::PgPool;
 
 fn internal_asset(hash_char: &str) -> NewInternalAsset {
@@ -257,4 +257,8 @@ async fn reference_count_follows_join_rows(pool: PgPool) {
     pages::link_image(&pool, page.id, asset.id).await.unwrap();
 
     assert_eq!(assets::reference_count(&pool, asset.id).await.unwrap(), 4);
+
+    loading_screens::link(&pool, asset.id).await.unwrap();
+
+    assert_eq!(assets::reference_count(&pool, asset.id).await.unwrap(), 5);
 }

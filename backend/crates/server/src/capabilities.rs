@@ -29,6 +29,9 @@ pub const ARTWORKS_MANAGE_ANY: &str = "artworks:manage_any";
 /// Required to create, update, or delete any page record.
 pub const PAGES_MANAGE_ANY: &str = "pages:manage_any";
 
+/// Required to list, upload, or delete loading screens.
+pub const LOADING_SCREENS_MANAGE_ANY: &str = "loading_screens:manage_any";
+
 /// Allows viewing private playlists owned by any user, except favorites.
 pub const PLAYLISTS_VIEW_PRIVATE: &str = "playlists:view_private";
 
@@ -58,6 +61,7 @@ pub const ALL_CAPABILITIES: &[&str] = &[
     SOUNDBITES_MANAGE_ANY,
     ARTWORKS_MANAGE_ANY,
     PAGES_MANAGE_ANY,
+    LOADING_SCREENS_MANAGE_ANY,
     PLAYLISTS_VIEW_PRIVATE,
     PLAYLISTS_CREATE_OFFICIAL,
     PLAYLISTS_CREATE_FAVORITES,
