@@ -416,3 +416,9 @@ CREATE TABLE page_images (
     PRIMARY KEY (page_id, asset_id)
 );
 CREATE INDEX ON page_images (asset_id);
+
+-- Loading screens
+CREATE TABLE loading_screens (
+    asset_id UUID NOT NULL REFERENCES assets (id),
+    PRIMARY KEY (asset_id)
+);

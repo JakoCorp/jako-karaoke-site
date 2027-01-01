@@ -5,6 +5,7 @@ import { useAuthStore } from "@/store/auth";
 
 import { ArtistsAdminTab } from "./artists/tab";
 import { ArtworksAdminTab } from "./artworks/tab";
+import { LoadingScreensAdminTab } from "./loading-screens/tab";
 import { PagesAdminTab } from "./pages/tab";
 import { PerformancesAdminTab } from "./performances/tab";
 import { SongsAdminTab } from "./songs/tab";
@@ -60,6 +61,7 @@ function AdminTabs() {
         {activeTab === "artworks" && <ArtworksAdminTab />}
         {activeTab === "tags" && <TagsAdminTab />}
         {activeTab === "pages" && <PagesAdminTab />}
+        {activeTab === "loading-screens" && <LoadingScreensAdminTab />}
       </div>
     </div>
   );

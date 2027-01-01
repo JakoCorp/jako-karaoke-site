@@ -1470,6 +1470,219 @@
         }
       }
     },
+    "/api/loading-screens": {
+      "get": {
+        "tags": [
+          "loading-screens"
+        ],
+        "description": "Requires `loading_screens:manage_any`.",
+        "operationId": "list_loading_screens",
+        "responses": {
+          "200": {
+            "description": "All loading screens, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetInfo"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "loading_screens:manage_any"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "loading-screens"
+        ],
+        "description": "Requires `loading_screens:manage_any`.",
+        "operationId": "upload_loading_screen",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadingScreenUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Loading screen uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "File too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "loading_screens:manage_any"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/loading-screens/random": {
+      "get": {
+        "tags": [
+          "loading-screens"
+        ],
+        "operationId": "get_random_loading_screen",
+        "responses": {
+          "307": {
+            "description": "Redirect to the file of a random loading screen"
+          },
+          "404": {
+            "description": "No loading screens",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/loading-screens/{asset_id}": {
+      "delete": {
+        "tags": [
+          "loading-screens"
+        ],
+        "description": "Requires `loading_screens:manage_any`.",
+        "operationId": "delete_loading_screen",
+        "parameters": [
+          {
+            "name": "asset_id",
+            "in": "path",
+            "description": "Asset ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": [
+              "loading_screens:manage_any"
+            ]
+          }
+        ]
+      }
+    },
     "/api/pages": {
       "get": {
         "tags": [
@@ -9452,6 +9665,19 @@
               "null"
             ],
             "description": "Display title. A blank title is stored as absent."
+          }
+        }
+      },
+      "LoadingScreenUpload": {
+        "type": "object",
+        "description": "Placeholder schema for the loading screen multipart upload body.",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
           }
         }
       },

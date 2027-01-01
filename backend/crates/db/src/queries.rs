@@ -5,6 +5,7 @@ pub mod artwork_favorites;
 pub mod artworks;
 pub mod assets;
 pub mod capabilities;
+pub mod loading_screens;
 pub mod lyrics;
 pub mod pages;
 pub mod pending_oauth;
