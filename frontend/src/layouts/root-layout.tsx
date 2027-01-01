@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Outlet } from "react-router";
 
 import { authApi, toAuthUser } from "@/api/auth";
+import { closeLoadingScreen } from "@/features/loading-screen";
 import { MusicPlayer } from "@/features/player";
 import { useAuthStore } from "@/store/auth";
 
@@ -16,12 +17,14 @@ export function RootLayout({ children }: RootLayoutProps) {
   const setUser = useAuthStore((state) => state.setUser);
 
   useEffect(() => {
-    void (async () => {
+    async function loadUser() {
       const { data } = await authApi.me();
       if (data) {
         setUser(toAuthUser(data));
       }
-    })();
+    }
+
+    void closeLoadingScreen(loadUser());
   }, [setUser]);
 
   const [sidebarOpen, setSidebarOpen] = useState(false);

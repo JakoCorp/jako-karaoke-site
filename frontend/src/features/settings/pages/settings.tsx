@@ -1,5 +1,6 @@
 import { useAuthStore } from "@/store/auth";
 
+import { DisplaySettingsCard } from "../components/display-settings-card";
 import { DownloadSettingsCard } from "../components/download-settings-card";
 import { ProfileCard } from "../components/profile-card";
 
@@ -17,6 +18,7 @@ export function SettingsPage() {
       </div>
       <div className="settings-content">
         <ProfileCard user={user} />
+        <DisplaySettingsCard />
         <DownloadSettingsCard />
       </div>
     </div>

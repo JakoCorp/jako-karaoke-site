@@ -10,8 +10,42 @@
     <link rel="manifest" href="/site.webmanifest?v=20260825" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jako Karaoke</title>
+    <style>
+      #loading-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 200;
+        display: grid;
+        place-items: center;
+        background: #2d2a33;
+      }
+
+      #loading-screen img {
+        max-width: min(80vw, 30rem);
+        max-height: 60vh;
+      }
+    </style>
   </head>
   <body>
+    <div id="loading-screen" role="status" aria-label="Loading"></div>
+    <script>
+      {
+        performance.mark("loading-screen");
+        const loadingScreen = document.querySelector("#loading-screen");
+        const settings = JSON.parse(localStorage.getItem("loading-screen-settings"));
+        const isEnabled = settings?.state.enabled ?? true;
+
+        if (isEnabled && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          const animation = new Image();
+          animation.alt = "";
+          animation.addEventListener("error", () => {
+            animation.remove();
+          });
+          animation.src = "%API_URL%/api/loading-screens/random";
+          loadingScreen.append(animation);
+        }
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -24,9 +24,22 @@ function openApiTypesPlugin(): Plugin {
   };
 }
 
+/** Replaces `%API_URL%` in `index.html`, or nothing when `VITE_API_URL` is unset. */
+function apiUrlPlugin(): Plugin {
+  let apiUrl = "";
+  return {
+    name: "api-url",
+    configResolved({ env }) {
+      apiUrl = String(env["VITE_API_URL"] ?? "");
+    },
+    transformIndexHtml: (html) => html.replace("%API_URL%", apiUrl),
+  };
+}
+
 export default defineConfig({
   plugins: [
     openApiTypesPlugin(),
+    apiUrlPlugin(),
     react(),
     babel({
       presets: [reactCompilerPreset()],
